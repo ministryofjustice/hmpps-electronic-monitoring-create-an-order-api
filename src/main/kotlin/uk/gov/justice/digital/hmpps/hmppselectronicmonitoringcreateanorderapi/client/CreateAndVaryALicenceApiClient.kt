@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client
 
+import org.slf4j.LoggerFactory
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClient
@@ -27,8 +28,15 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
       .uri("${searchUrl}$searchKey")
       .retrieve()
       .bodyToMono(object : ParameterizedTypeReference<List<LicenceSummary>>() {})
-      .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }
-      .block()
+      .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
+      .onErrorResume { e ->
+        log.warn(
+          "CVL call failed to get licence summary: (status={})",
+          (e as? WebClientResponseException)?.statusCode,
+          e,
+        )
+        Mono.empty()
+      }.block()
       ?: emptyList()
 
     return licenceSummaryList
@@ -40,6 +48,17 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
     .uri("$licenceConditionSearch$licenceId")
     .retrieve()
     .bodyToMono(object : ParameterizedTypeReference<Licence>() {})
-    .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }
-    .block()
+    .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
+    .onErrorResume { e ->
+      log.warn(
+        "CVL call failed to get licence conditions: (status={})",
+        (e as? WebClientResponseException)?.statusCode,
+        e,
+      )
+      Mono.empty()
+    }.block()
+
+  private companion object {
+    private val log = LoggerFactory.getLogger(this::class.java)
+  }
 }

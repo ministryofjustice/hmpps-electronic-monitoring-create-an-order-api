@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathTemplate
+import com.github.tomakehurst.wiremock.http.Fault
 import org.junit.jupiter.api.extension.AfterAllCallback
 import org.junit.jupiter.api.extension.BeforeAllCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
@@ -83,6 +84,27 @@ class CreateAndVaryALicenceApiMockServer : WireMockServer(WIREMOCK_PORT) {
     stubFor(
       get(urlPathTemplate("/public/licence-summaries/prison-number/$prisonNumber"))
         .willReturn(aResponse().withStatus(status)),
+    )
+  }
+
+  fun stubGetLicenceByCrnError(crn: String, status: Int) {
+    stubFor(
+      get(urlPathTemplate("/public/licence-summaries/crn/$crn"))
+        .willReturn(aResponse().withStatus(status)),
+    )
+  }
+
+  fun stubGetLicenceConditionsFault(licenceId: String) {
+    stubFor(
+      get(urlPathTemplate("/public/v2/licences/id/$licenceId"))
+        .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)),
+    )
+  }
+
+  fun stubGetLicenceByCrnFault(crn: String) {
+    stubFor(
+      get(urlPathTemplate("/public/licence-summaries/crn/$crn"))
+        .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)),
     )
   }
 }
