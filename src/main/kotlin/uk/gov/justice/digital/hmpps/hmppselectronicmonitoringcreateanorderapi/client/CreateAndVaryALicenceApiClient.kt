@@ -14,7 +14,7 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
 
   val crnSearch: String = "/public/licence-summaries/crn/"
   val prisonSearch: String = "/public/licence-summaries/prison-number/"
-  val approvedLicenceStatus: String = "APPROVED"
+  val approvedLicenceStatusList: List<String> = listOf("APPROVED", "ACTIVE")
 
   override fun getLicenceByCrn(crn: String): LicenceSummary? = getLicenceSummary(crnSearch, crn)
 
@@ -31,7 +31,7 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
       ?: emptyList()
 
     return licenceSummaryList
-      .filter { it.statusCode == approvedLicenceStatus && it.approvedDateTime != null }
+      .filter { it.statusCode in approvedLicenceStatusList && it.approvedDateTime != null }
       .maxByOrNull { it.approvedDateTime!! }
   }
 
