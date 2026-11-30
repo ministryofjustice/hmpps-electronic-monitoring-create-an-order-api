@@ -40,6 +40,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.projections.OrderVersionListInformation
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.*
 
@@ -198,6 +199,10 @@ class OrderService(
       sourceVersion.type
     }
 
+  // retain calendar date in a stable timezone representation
+  private fun normaliseRetrievedDateOfBirth(dateOfBirth: ZonedDateTime?): ZonedDateTime? =
+    dateOfBirth?.toLocalDate()?.atStartOfDay(ZoneOffset.UTC)
+
   // Future-dated orders keep our stored form; EMS data is only used once monitoring has started.
   private fun getRetrievedOrderVersion(order: Order): OrderVersion? {
     val currentVersion = order.getCurrentVersion()
@@ -216,12 +221,21 @@ class OrderService(
     }
 
     val latestFmsVersion = fmsService.getLatestOrderVersion(order) ?: return null
-    if (!isInProgressVariation) return latestFmsVersion
+    if (!isInProgressVariation) {
+      val latestDeviceWearer = latestFmsVersion.deviceWearer
+      return latestFmsVersion.copy(
+        deviceWearer = latestDeviceWearer?.copy(
+          dateOfBirth = normaliseRetrievedDateOfBirth(latestDeviceWearer.dateOfBirth),
+        ),
+      )
+    }
 
     val currentDeviceWearer = currentVersion.deviceWearer ?: return null
     val latestDateOfBirth = latestFmsVersion.deviceWearer?.dateOfBirth ?: return null
     return currentVersion.copy(
-      deviceWearer = currentDeviceWearer.copy(dateOfBirth = latestDateOfBirth),
+      deviceWearer = currentDeviceWearer.copy(
+        dateOfBirth = normaliseRetrievedDateOfBirth(latestDateOfBirth),
+      ),
     )
   }
 

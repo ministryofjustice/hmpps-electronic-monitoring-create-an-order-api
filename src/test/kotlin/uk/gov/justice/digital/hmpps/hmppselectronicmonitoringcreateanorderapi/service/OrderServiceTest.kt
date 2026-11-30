@@ -1709,13 +1709,14 @@ class OrderServiceTest {
           versionNumber = 1,
           startDate = ZonedDateTime.now().minusMonths(1),
         )
+        val fmsDob = ZonedDateTime.parse("1990-04-01T00:00+01:00[Europe/London]")
         val refreshedVersion = OrderVersion(
           orderId = approvedVariation.id,
           username = approvedVariation.username,
           status = OrderStatus.IN_PROGRESS,
           type = RequestType.VARIATION,
           dataDictionaryVersion = DataDictionaryVersion.DDV6,
-          deviceWearer = approvedVariation.deviceWearer!!.copy(firstName = "Refreshed"),
+          deviceWearer = approvedVariation.deviceWearer!!.copy(firstName = "Refreshed", dateOfBirth = fmsDob),
         )
         whenever(repo.findById(approvedVariation.id)).thenReturn(Optional.of(approvedVariation))
         whenever(repo.save(approvedVariation)).thenReturn(approvedVariation)
@@ -1726,6 +1727,8 @@ class OrderServiceTest {
 
         verify(fmsService).getLatestOrderVersion(approvedVariation)
         assertThat(approvedVariation.versions.last().deviceWearer?.firstName).isEqualTo("Refreshed")
+        assertThat(approvedVariation.versions.last().deviceWearer?.dateOfBirth)
+          .isEqualTo(ZonedDateTime.parse("1990-04-01T00:00:00Z"))
       }
 
       @Test
@@ -1754,7 +1757,7 @@ class OrderServiceTest {
           ),
         )
         approvedVariation.versions.add(draftVersion)
-        val fmsDateOfBirth = ZonedDateTime.now().minusYears(30)
+        val fmsDateOfBirth = ZonedDateTime.parse("1990-04-01T00:00+01:00[Europe/London]")
         val refreshedVersion = OrderVersion(
           orderId = approvedVariation.id,
           username = approvedVariation.username,
@@ -1772,7 +1775,8 @@ class OrderServiceTest {
 
         verify(fmsService).getLatestOrderVersion(approvedVariation)
         assertThat(approvedVariation.versions.last().deviceWearer?.firstName).isEqualTo("Draft")
-        assertThat(approvedVariation.versions.last().deviceWearer?.dateOfBirth).isEqualTo(fmsDateOfBirth)
+        assertThat(approvedVariation.versions.last().deviceWearer?.dateOfBirth)
+          .isEqualTo(ZonedDateTime.parse("1990-04-01T00:00:00Z"))
       }
     }
   }
