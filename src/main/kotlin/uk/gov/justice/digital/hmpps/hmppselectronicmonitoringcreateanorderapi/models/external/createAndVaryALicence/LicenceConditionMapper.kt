@@ -88,6 +88,7 @@ class LicenceConditionMapper {
                 endDate = electronicMonitoringDefaultEndDate,
                 zoneType = EnforcementZoneType.RESTRICTION,
                 description = item.text,
+                duration = "todo",
               ),
             )
           }
