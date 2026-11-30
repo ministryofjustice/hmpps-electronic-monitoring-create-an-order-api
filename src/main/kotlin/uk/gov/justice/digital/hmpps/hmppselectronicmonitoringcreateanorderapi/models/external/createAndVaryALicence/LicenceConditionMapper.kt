@@ -89,6 +89,7 @@ class LicenceConditionMapper {
                 zoneType = EnforcementZoneType.RESTRICTION,
                 description = item.text,
                 duration = "todo",
+                name = item.text,
               ),
             )
           }
@@ -103,6 +104,7 @@ class LicenceConditionMapper {
                 zoneType = EnforcementZoneType.EXCLUSION,
                 description = item.text,
                 duration = "todo",
+                name = item.text,
               ),
             )
           }
