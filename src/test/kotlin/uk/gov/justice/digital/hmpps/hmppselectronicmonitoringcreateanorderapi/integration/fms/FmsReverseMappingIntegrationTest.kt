@@ -69,6 +69,7 @@ class FmsReverseMappingIntegrationTest {
   @Test
   fun `it should deserialize the example payload`() {
     assertThat(response.caseId).isEqualTo("16542c2e83714b10b2409870ceaad324")
+    assertThat(response.linkedDualTagCase).isEmpty()
   }
 
   @Test

@@ -17,6 +17,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsOrderDetails
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toAlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.strategy.FmsDummySubmissionStrategy
@@ -71,6 +72,24 @@ class FmsService(
             type = order.type,
             dataDictionaryVersion = order.dataDictionaryVersion,
           )
+
+          val linkedDualTagCase = lastFmsDetail.linkedDualTagCase
+          if (linkedDualTagCase.isNotBlank()) {
+            try {
+              val linkedCaseDetails = fmsClient.getLatestOrderDetails(linkedDualTagCase)
+              result.monitoringConditionsAlcohol = linkedCaseDetails.monitoringOrder
+                .toAlcoholMonitoringConditions(result.id)
+            } catch (ex: CreateSercoEntityException) {
+              eventService.recordEvent(
+                "Failed to retrieve linked dual tag order from FMS: $linkedDualTagCase",
+                mapOf(
+                  "error" to (ex.message ?: ""),
+                  "caseId" to caseId,
+                  "linkedDualTagCase" to linkedDualTagCase,
+                ),
+              )
+            }
+          }
 
           val orderDetails = FmsOrderDetails(
             caseId = lastFmsDetail.caseId,

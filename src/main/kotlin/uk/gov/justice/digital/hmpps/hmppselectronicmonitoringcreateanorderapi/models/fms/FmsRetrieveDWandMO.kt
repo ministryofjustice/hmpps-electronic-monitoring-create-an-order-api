@@ -19,6 +19,8 @@ data class FmsRetrieveDWandMO(
   val deviceWearer: DeviceWearer,
   @JsonProperty("monitoring_order")
   val monitoringOrder: MonitoringOrder,
+  @JsonProperty("linked_dual_tag_case")
+  val linkedDualTagCase: String = "",
 ) {
   fun toOrderVersion(
     orderId: UUID,

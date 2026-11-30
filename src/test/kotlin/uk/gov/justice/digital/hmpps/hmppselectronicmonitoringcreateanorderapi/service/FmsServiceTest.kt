@@ -29,12 +29,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.co
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.CreateSercoEntityException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DataDictionaryVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FmsOrderSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.DeviceWearer
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsDeviceWearerSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsMonitoringOrderSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsOrderDetails
@@ -232,6 +234,8 @@ class FmsServiceTest {
       val result = service.getLatestOrderVersion(mockOrder)
       assertThat(result?.deviceWearer?.firstName).isEqualTo("John")
       assertThat(result?.deviceWearer?.lastName).isEqualTo("Smith")
+      verify(mockClient).getLatestOrderDetails(mockCaseId)
+      verify(mockClient, never()).getLatestOrderDetails("")
       verify(eventService, never()).recordEvent(any(), any(), any())
       verify(fmsOrderDetailsRepository).save(
         eq(
@@ -241,6 +245,104 @@ class FmsServiceTest {
             objectMapper.writeValueAsString(mockFmsDetails.monitoringOrder),
           ),
         ),
+      )
+    }
+
+    @Test
+    fun `should retrieve alcohol monitoring conditions from the linked dual tag case`() {
+      val mockOrder = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED)
+      val mockCaseId = "MockCaseId"
+      val linkedCaseId = "LinkedAlcoholCaseId"
+      val mockFmsResultId = UUID.randomUUID()
+      mockOrder.fmsResultId = mockFmsResultId
+      val mockFmsResponse = FmsSubmissionResult(
+        id = mockFmsResultId,
+        orderId = mockOrder.id,
+        submissionDate = OffsetDateTime.now(),
+        strategy = FmsSubmissionStrategyKind.ORDER,
+        orderSource = FmsOrderSource.CEMO,
+        deviceWearerResult = FmsDeviceWearerSubmissionResult(deviceWearerId = mockCaseId),
+        monitoringOrderResult = FmsMonitoringOrderSubmissionResult(),
+      )
+      whenever(repo.getReferenceById(mockFmsResultId)).thenReturn(mockFmsResponse)
+      whenever(mockClient.getLatestOrderDetails(mockCaseId)).thenReturn(
+        FmsRetrieveDWandMO(
+          caseId = mockCaseId,
+          deviceWearer = DeviceWearer(firstName = "John", lastName = "Smith"),
+          monitoringOrder = MonitoringOrder(),
+          linkedDualTagCase = linkedCaseId,
+        ),
+      )
+      whenever(mockClient.getLatestOrderDetails(linkedCaseId)).thenReturn(
+        FmsRetrieveDWandMO(
+          caseId = linkedCaseId,
+          deviceWearer = DeviceWearer(firstName = "Jane", lastName = "Jones"),
+          monitoringOrder = MonitoringOrder(
+            abstinence = "Yes",
+            enforceableCondition = mutableListOf(
+              EnforceableCondition(
+                condition = "AAMR",
+                startDate = "2025-01-01 00:00:00",
+                endDate = "2025-12-31 00:00:00",
+              ),
+            ),
+          ),
+        ),
+      )
+
+      val result = service.getLatestOrderVersion(mockOrder)
+
+      assertThat(result?.deviceWearer?.firstName).isEqualTo("John")
+      assertThat(result?.monitoringConditionsAlcohol?.monitoringType)
+        .isEqualTo(AlcoholMonitoringType.ALCOHOL_ABSTINENCE)
+      assertThat(result?.monitoringConditionsAlcohol?.versionId).isEqualTo(result?.id)
+      verify(mockClient).getLatestOrderDetails(mockCaseId)
+      verify(mockClient).getLatestOrderDetails(linkedCaseId)
+    }
+
+    @Test
+    fun `should keep the primary order when retrieving the linked case fails`() {
+      val mockOrder = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED)
+      val mockCaseId = "MockCaseId"
+      val linkedCaseId = "LinkedAlcoholCaseId"
+      val errorMessage = "Linked case unavailable"
+      val mockFmsResultId = UUID.randomUUID()
+      mockOrder.fmsResultId = mockFmsResultId
+      val mockFmsResponse = FmsSubmissionResult(
+        id = mockFmsResultId,
+        orderId = mockOrder.id,
+        submissionDate = OffsetDateTime.now(),
+        strategy = FmsSubmissionStrategyKind.ORDER,
+        orderSource = FmsOrderSource.CEMO,
+        deviceWearerResult = FmsDeviceWearerSubmissionResult(deviceWearerId = mockCaseId),
+        monitoringOrderResult = FmsMonitoringOrderSubmissionResult(),
+      )
+      whenever(repo.getReferenceById(mockFmsResultId)).thenReturn(mockFmsResponse)
+      whenever(mockClient.getLatestOrderDetails(mockCaseId)).thenReturn(
+        FmsRetrieveDWandMO(
+          caseId = mockCaseId,
+          deviceWearer = DeviceWearer(firstName = "John", lastName = "Smith"),
+          monitoringOrder = MonitoringOrder(),
+          linkedDualTagCase = linkedCaseId,
+        ),
+      )
+      whenever(mockClient.getLatestOrderDetails(linkedCaseId))
+        .thenThrow(CreateSercoEntityException(errorMessage))
+
+      val result = service.getLatestOrderVersion(mockOrder)
+
+      assertThat(result?.deviceWearer?.firstName).isEqualTo("John")
+      assertThat(result?.monitoringConditionsAlcohol).isNull()
+      verify(eventService).recordEvent(
+        eq("Failed to retrieve linked dual tag order from FMS: $linkedCaseId"),
+        eq(
+          mapOf(
+            "error" to errorMessage,
+            "caseId" to mockCaseId,
+            "linkedDualTagCase" to linkedCaseId,
+          ),
+        ),
+        any(),
       )
     }
 
