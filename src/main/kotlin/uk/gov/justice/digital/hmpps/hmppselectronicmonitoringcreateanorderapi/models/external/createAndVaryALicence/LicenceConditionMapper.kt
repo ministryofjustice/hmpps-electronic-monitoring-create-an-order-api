@@ -11,6 +11,12 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import java.time.ZoneId
 import java.util.*
 
+/**
+ * The below contains the mapping of the UUID from CVL to the type of monitoring condition.
+ * This code is used as it gives a guaranteed mapping to a given monitoring condition (Rather than having to infer this value from the text.)
+ *
+ * These codes are extracted from: https://github.com/ministryofjustice/create-and-vary-a-licence-api/blob/f7f32a2888b03e52a88554ec6981521393e56487/src/test/resources/test_data/publicApi/licencePolicy/policyV4_1.json
+ */
 enum class CvlConditionCode(val code: String) {
   CURFEW("0a370862-5426-49c1-b6d4-3d074d78a81a"),
   TRAIL("524f2fd6-ad53-47dd-8edc-2161d3dd2ed4"),
