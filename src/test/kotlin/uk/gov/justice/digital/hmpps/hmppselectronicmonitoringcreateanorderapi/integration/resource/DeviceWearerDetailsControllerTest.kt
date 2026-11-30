@@ -239,7 +239,8 @@ class DeviceWearerDetailsControllerTest : IntegrationTestBase() {
     putDeviceWearerDetails(order.id, "A1234BC")
 
     val second = repo.findById(order.id).orElseThrow()
-    assertThat(second.monitoringConditionsTrail!!.id).isEqualTo(trailId)
+    // Id should have changed because the original conditions are removed
+    assertThat(second.monitoringConditionsTrail!!.id).isNotEqualTo(trailId)
     assertThat(second.enforcementZoneConditions).hasSize(zoneCount)
     assertThat(second.monitoringConditions?.trail).isTrue()
   }

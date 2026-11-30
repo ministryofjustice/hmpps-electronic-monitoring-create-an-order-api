@@ -493,14 +493,13 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
   }
 
   @Test
-  fun `applyImportedConditions keeps existing parent row and leaves unmentioned types alone`() {
-    val existingTrail = TrailMonitoringConditions(versionId = mockOrder.versionId)
+  fun `applyImportedConditions keeps existing parent row but removes unmentioned types`() {
     mockOrder.monitoringConditions = MonitoringConditions(
       versionId = mockOrder.versionId,
       sentenceType = SentenceType.STANDARD_DETERMINATE_SENTENCE,
       trail = true,
     )
-    mockOrder.monitoringConditionsTrail = existingTrail
+    mockOrder.monitoringConditionsTrail = TrailMonitoringConditions(versionId = mockOrder.versionId)
     val parentId = mockOrder.monitoringConditions!!.id
 
     service.applyImportedConditions(
@@ -510,26 +509,23 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
 
     assertThat(mockOrder.monitoringConditions?.id).isEqualTo(parentId)
     assertThat(mockOrder.monitoringConditions?.sentenceType).isEqualTo(SentenceType.STANDARD_DETERMINATE_SENTENCE)
-    assertThat(mockOrder.monitoringConditions?.trail).isTrue()
-    assertThat(mockOrder.monitoringConditionsTrail).isSameAs(existingTrail)
+    assertThat(mockOrder.monitoringConditions?.trail).isFalse()
+    assertThat(mockOrder.monitoringConditionsTrail).isNull()
     assertThat(mockOrder.monitoringConditions?.curfew).isTrue()
   }
 
   @Test
-  fun `applyImportedConditions updates an existing single condition in place`() {
-    val existing = CurfewConditions(versionId = mockOrder.versionId, curfewAddress = "user entered")
-    mockOrder.curfewConditions = existing
+  fun `applyImportedConditions replaces an existing single condition with the imported one`() {
+    mockOrder.curfewConditions = CurfewConditions(versionId = mockOrder.versionId, curfewAddress = "user entered")
     val end = ZonedDateTime.of(2027, 1, 1, 0, 0, 0, 0, ZoneId.of("Europe/London"))
+    val imported = CurfewConditions(versionId = mockOrder.versionId, endDate = end, curfewDescription = "from cvl")
 
-    service.applyImportedConditions(
-      mockOrder,
-      listOf(CurfewConditions(versionId = mockOrder.versionId, endDate = end, curfewDescription = "from cvl")),
-    )
+    service.applyImportedConditions(mockOrder, listOf(imported))
 
-    assertThat(mockOrder.curfewConditions).isSameAs(existing)
-    assertThat(existing.curfewAddress).isEqualTo("user entered")
-    assertThat(existing.endDate).isEqualTo(end)
-    assertThat(existing.curfewDescription).isEqualTo("from cvl")
+    assertThat(mockOrder.curfewConditions).isSameAs(imported)
+    assertThat(mockOrder.curfewConditions?.curfewAddress).isNull()
+    assertThat(mockOrder.curfewConditions?.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions?.curfewDescription).isEqualTo("from cvl")
   }
 
   @Test
@@ -566,6 +562,43 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
 
     assertThat(mockOrder.enforcementZoneConditions).extracting<Int?> { it.zoneId }.containsExactly(0, 1)
     assertThat(mockOrder.monitoringConditions?.exclusionZone).isTrue()
+  }
+
+  @Test
+  fun `applyImportedConditions removes all pre-existing monitoring conditions`() {
+    val versionId = mockOrder.versionId
+    mockOrder.monitoringConditions = MonitoringConditions(
+      versionId = versionId,
+      sentenceType = SentenceType.STANDARD_DETERMINATE_SENTENCE,
+      curfew = true,
+      exclusionZone = true,
+      trail = true,
+      mandatoryAttendance = true,
+      alcohol = true,
+    )
+    mockOrder.curfewConditions = CurfewConditions(versionId = versionId)
+    mockOrder.curfewReleaseDateConditions = CurfewReleaseDateConditions(versionId = versionId)
+    mockOrder.curfewTimeTable.add(CurfewTimeTable(versionId = versionId, dayOfWeek = DayOfWeek.MONDAY))
+    mockOrder.enforcementZoneConditions.add(EnforcementZoneConditions(versionId = versionId, zoneId = 0))
+    mockOrder.monitoringConditionsTrail = TrailMonitoringConditions(versionId = versionId)
+    mockOrder.mandatoryAttendanceConditions.add(MandatoryAttendanceConditions(versionId = versionId))
+    mockOrder.monitoringConditionsAlcohol = AlcoholMonitoringConditions(versionId = versionId)
+
+    service.applyImportedConditions(mockOrder, emptyList())
+
+    assertThat(mockOrder.curfewConditions).isNull()
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+    assertThat(mockOrder.curfewTimeTable).isEmpty()
+    assertThat(mockOrder.enforcementZoneConditions).isEmpty()
+    assertThat(mockOrder.monitoringConditionsTrail).isNull()
+    assertThat(mockOrder.mandatoryAttendanceConditions).isEmpty()
+    assertThat(mockOrder.monitoringConditionsAlcohol).isNull()
+    assertThat(mockOrder.monitoringConditions?.curfew).isFalse()
+    assertThat(mockOrder.monitoringConditions?.exclusionZone).isFalse()
+    assertThat(mockOrder.monitoringConditions?.trail).isFalse()
+    assertThat(mockOrder.monitoringConditions?.mandatoryAttendance).isFalse()
+    assertThat(mockOrder.monitoringConditions?.alcohol).isFalse()
+    assertThat(mockOrder.monitoringConditions?.sentenceType).isEqualTo(SentenceType.STANDARD_DETERMINATE_SENTENCE)
   }
 
   @Test

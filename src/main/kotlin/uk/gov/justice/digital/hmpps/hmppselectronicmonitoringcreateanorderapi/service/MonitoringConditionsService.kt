@@ -52,55 +52,35 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
   }
 
   fun applyImportedConditions(order: Order, conditions: List<MonitoringCondition>) {
+    // Remove all conditions currently assigned - The conditions submitted to this function are treated as the truth
+    clearAllConditions(order)
     if (conditions.isEmpty()) return
 
     val parent = order.monitoringConditions
       ?: MonitoringConditions(versionId = order.versionId).also { order.monitoringConditions = it }
 
     conditions.filterIsInstance<CurfewConditions>().firstOrNull()?.let { imported ->
-      val existing = order.curfewConditions
-      if (existing == null) {
-        order.curfewConditions = imported
-      } else {
-        existing.startDate = imported.startDate
-        existing.endDate = imported.endDate
-        existing.curfewDescription = imported.curfewDescription
-      }
+      order.curfewConditions = imported
       parent.curfew = true
     }
 
     conditions.filterIsInstance<TrailMonitoringConditions>().firstOrNull()?.let { imported ->
-      val existing = order.monitoringConditionsTrail
-      if (existing == null) {
-        order.monitoringConditionsTrail = imported
-      } else {
-        existing.startDate = imported.startDate
-        existing.endDate = imported.endDate
-      }
+      order.monitoringConditionsTrail = imported
       parent.trail = true
     }
 
     conditions.filterIsInstance<AlcoholMonitoringConditions>().firstOrNull()?.let { imported ->
-      val existing = order.monitoringConditionsAlcohol
-      if (existing == null) {
-        order.monitoringConditionsAlcohol = imported
-      } else {
-        existing.startDate = imported.startDate
-        existing.endDate = imported.endDate
-        existing.monitoringType = imported.monitoringType
-      }
+      order.monitoringConditionsAlcohol = imported
       parent.alcohol = true
     }
 
     val zones = conditions.filterIsInstance<EnforcementZoneConditions>()
-    if (zones.isNotEmpty()) {
-      order.enforcementZoneConditions.clear()
-      zones.forEachIndexed { index, zone ->
-        zone.zoneId = index
-        order.enforcementZoneConditions.add(zone)
-      }
-      parent.exclusionZone = true
+    order.enforcementZoneConditions.clear()
+    zones.forEachIndexed { index, zone ->
+      zone.zoneId = index
+      order.enforcementZoneConditions.add(zone)
     }
+    parent.exclusionZone = true
 
     order.recalculateMonitoringStartEndDate()
   }
@@ -207,4 +187,19 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
     order.curfewConditions?.id == monitoringConditionId ||
       order.curfewReleaseDateConditions?.id == monitoringConditionId ||
       order.curfewTimeTable.any { it.id == monitoringConditionId }
+
+  private fun clearAllConditions(order: Order) {
+    order.monitoringConditions?.apply {
+      curfew = false
+      exclusionZone = false
+      trail = false
+      mandatoryAttendance = false
+      alcohol = false
+    }
+    clearCurfew(order)
+    clearExclusionZoneData(order)
+    clearTrailData(order)
+    clearMandatoryAttendanceData(order)
+    clearAlcoholData(order)
+  }
 }
