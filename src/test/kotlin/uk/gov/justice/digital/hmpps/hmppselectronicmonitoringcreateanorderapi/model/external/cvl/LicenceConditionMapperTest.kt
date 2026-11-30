@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.Licence
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.LicenceConditionMapper
 import java.time.LocalDate
@@ -35,7 +36,7 @@ class LicenceConditionMapperTest {
 
     assertThat(monitoringCondition.versionId.toString() == versionId.toString())
     assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == null)
+    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
     assertThat(
       monitoringCondition.curfewDescription.toString() ==
         "You must stay at 123 Test Street, Test, T1234TT between 5pm and midnight every day until your electronic tag is installed unless otherwise authorised by your supervising officer.",
@@ -95,40 +96,49 @@ class LicenceConditionMapperTest {
     val result = LicenceConditionMapper().map(licence, versionId)
     val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>()
 
-    assertThat(monitoringConditions).hasSize(1)
-    val monitoringCondition = monitoringConditions.single()
+    assertThat(monitoringConditions).hasSize(2)
+    val monitoringCondition = monitoringConditions.single { it.zoneType == EnforcementZoneType.RESTRICTION }
 
     assertThat(monitoringCondition.versionId.toString() == versionId.toString())
     assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == null)
-  }
-
-  @Test
-  fun `maps exclusion with attachment to enforcement monitoring conditions`() {
-    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
-    val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>()
-
-    assertThat(monitoringConditions).hasSize(1)
-    val monitoringCondition = monitoringConditions.single()
-
-    assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == null)
+    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType == EnforcementZoneType.EXCLUSION)
+    assertThat(
+      monitoringCondition.description ==
+        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
+    assertThat(monitoringCondition.duration == "At all times (24/7).")
+    assertThat(
+      monitoringCondition.description ==
+        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
   }
 
   @Test
   fun `maps exclusion with text to enforcement monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
     val result = LicenceConditionMapper().map(licence, versionId)
-    val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>()
+    val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>().filter {
+      it.zoneType ==
+        EnforcementZoneType.EXCLUSION
+    }
 
     assertThat(monitoringConditions).hasSize(1)
     val monitoringCondition = monitoringConditions.single()
 
     assertThat(monitoringCondition.versionId.toString() == versionId.toString())
     assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == null)
+    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType == EnforcementZoneType.EXCLUSION)
+    assertThat(
+      monitoringCondition.description ==
+        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
+    assertThat(monitoringCondition.duration == "At all times (24/7).")
+    assertThat(
+      monitoringCondition.description ==
+        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
   }
 
   @Test

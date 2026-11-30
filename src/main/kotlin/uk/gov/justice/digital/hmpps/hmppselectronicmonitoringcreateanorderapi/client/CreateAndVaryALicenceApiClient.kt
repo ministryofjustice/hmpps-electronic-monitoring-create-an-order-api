@@ -14,6 +14,7 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
 
   val crnSearch: String = "/public/licence-summaries/crn/"
   val prisonSearch: String = "/public/licence-summaries/prison-number/"
+  val licenceConditionSearch: String = "/public/v2/licences/id/"
   val approvedLicenceStatusList: List<String> = listOf("APPROVED", "ACTIVE")
 
   override fun getLicenceByCrn(crn: String): LicenceSummary? = getLicenceSummary(crnSearch, crn)
@@ -36,7 +37,7 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
   }
 
   override fun getLicenceConditions(licenceId: String): Licence? = createAndVaryALicenceApiWebClient.get()
-    .uri("/public/v2/licences/id/$licenceId")
+    .uri("$licenceConditionSearch$licenceId")
     .retrieve()
     .bodyToMono(object : ParameterizedTypeReference<Licence>() {})
     .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }

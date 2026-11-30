@@ -86,7 +86,8 @@
             "ATTENDANCE_AT_APPOINTMENTS",
             "ALCOHOL_MONITORING",
             "LOCATION_MONITORING",
-            "RESTRICTION_ZONE"
+            "RESTRICTION_ZONE",
+            "EXCLUSION_ZONE"
           ],
           "type": "ELECTRONIC_MONITORING_WITH_RESTRICTIONS"
         },
@@ -149,18 +150,11 @@
           "requiresUserInput": true
         },
         {
-          "code": "0f9a20f4-35c7-4c77-8af8-f200f153fa11",
-          "text": "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+          "id": 231,
           "category": "Freedom of movement",
-          "categoryShort": null,
-          "requiresUserInput": true
-        },
-        {
           "code": "42f71b40-84cd-446d-8647-f00bbb6c079c",
-          "text": "Not to enter [NAME / TYPE OF PREMISES / ADDRESS / ROAD] without the prior approval of your supervising officer.",
-          "category": "Freedom of movement",
-          "categoryShort": null,
-          "requiresUserInput": true
+          "text": "Not to enter test without the prior approval of your supervising officer.",
+          "type": "STANDARD"
         }
       ],
       "bespoke": []
