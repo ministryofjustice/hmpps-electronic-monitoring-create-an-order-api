@@ -17,7 +17,6 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsOrderDetails
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
-import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toAlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.strategy.FmsDummySubmissionStrategy
@@ -64,21 +63,21 @@ class FmsService(
       if (!caseId.isNullOrBlank()) {
         try {
           val lastFmsDetail = fmsClient.getLatestOrderDetails(caseId)
-
-          val result = lastFmsDetail.toOrderVersion(
-            order.id,
-            order.username,
-            OrderStatus.IN_PROGRESS,
-            type = order.type,
-            dataDictionaryVersion = order.dataDictionaryVersion,
-          )
+          var monitoringOrder = lastFmsDetail.monitoringOrder
 
           val linkedDualTagCase = lastFmsDetail.linkedDualTagCase
           if (linkedDualTagCase.isNotBlank()) {
             try {
-              val linkedCaseDetails = fmsClient.getLatestOrderDetails(linkedDualTagCase)
-              result.monitoringConditionsAlcohol = linkedCaseDetails.monitoringOrder
-                .toAlcoholMonitoringConditions(result.id)
+              val linkedMonitoringOrder = fmsClient.getLatestOrderDetails(linkedDualTagCase).monitoringOrder
+              val linkedAlcohol = linkedMonitoringOrder.enforceableCondition.orEmpty().firstOrNull { it.isAlcohol() }
+              if (linkedAlcohol != null) {
+                monitoringOrder = monitoringOrder.copy(
+                  enforceableCondition = (
+                    monitoringOrder.enforceableCondition.orEmpty().filterNot { it.isAlcohol() } + linkedAlcohol
+                    ).toMutableList(),
+                  abstinence = linkedMonitoringOrder.abstinence,
+                )
+              }
             } catch (ex: CreateSercoEntityException) {
               eventService.recordEvent(
                 "Failed to retrieve linked dual tag order from FMS: $linkedDualTagCase",
@@ -88,13 +87,22 @@ class FmsService(
                   "linkedDualTagCase" to linkedDualTagCase,
                 ),
               )
+              return null
             }
           }
+
+          val result = lastFmsDetail.copy(monitoringOrder = monitoringOrder).toOrderVersion(
+            order.id,
+            order.username,
+            OrderStatus.IN_PROGRESS,
+            type = order.type,
+            dataDictionaryVersion = order.dataDictionaryVersion,
+          )
 
           val orderDetails = FmsOrderDetails(
             caseId = lastFmsDetail.caseId,
             deviceWearerAsJson = objectMapper.writeValueAsString(lastFmsDetail.deviceWearer),
-            monitoringOrderAsJson = objectMapper.writeValueAsString(lastFmsDetail.monitoringOrder),
+            monitoringOrderAsJson = objectMapper.writeValueAsString(monitoringOrder),
           )
 
           fmsOrderDetailsRepository.save(orderDetails)
