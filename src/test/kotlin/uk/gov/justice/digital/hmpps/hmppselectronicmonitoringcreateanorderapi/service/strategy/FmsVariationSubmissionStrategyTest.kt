@@ -23,6 +23,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.CurfewSchedule
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.DeviceWearer
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsAttachmentResponse
@@ -37,6 +38,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.MonitoringOrder
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.OffenceData
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.Schedule
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.Zone
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.fromOrder
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toEnforcementZoneConditions
@@ -400,6 +402,62 @@ class FmsVariationSubmissionStrategyTest {
     assertThat(result.monitoringOrderResult.payload).contains("CEMO determined changes:")
     assertThat(result.monitoringOrderResult.payload).contains("Device wearer's name has changed")
     verify(fmsOrderDetailsRepository).findById("1")
+  }
+
+  @Test
+  fun `Should ignore historic curfew blocks without sending repeat until back to FMS`() {
+    val submissionId = UUID.randomUUID()
+    val order = TestUtilities.createReadyToSubmitOrder(
+      mockOrderId,
+      mockOrderVersionId,
+      requestType = RequestType.REQUEST,
+      status = OrderStatus.SUBMITTED,
+      fmsResultId = submissionId,
+    )
+    val deviceWearer = DeviceWearer.fromOrder(order, mockFeatureFlags, FmsOrderSource.CEMO)
+    val monitoringOrder = MonitoringOrder.fromOrder(order, "1", mockFeatureFlags, FmsOrderSource.CEMO)
+    monitoringOrder.curfewDuration?.add(
+      CurfewSchedule(
+        location = "primary",
+        schedule = mutableListOf(Schedule("Mo", "01:00:00", "22:00:00")),
+        repeatUntil = "2000-01-01",
+      ),
+    )
+    whenever(repo.getReferenceById(submissionId)).thenReturn(
+      FmsSubmissionResult(
+        id = submissionId,
+        orderId = mockOrderId,
+        strategy = FmsSubmissionStrategyKind.ORDER,
+        orderSource = FmsOrderSource.CEMO,
+        deviceWearerResult = FmsDeviceWearerSubmissionResult(deviceWearerId = "1"),
+      ),
+    )
+    whenever(fmsOrderDetailsRepository.findById("1")).thenReturn(
+      Optional.of(
+        FmsOrderDetails(
+          "1",
+          deviceWearerAsJson = objectMapper.writeValueAsString(deviceWearer),
+          monitoringOrderAsJson = objectMapper.writeValueAsString(monitoringOrder),
+        ),
+      ),
+    )
+    val variation = TestUtilities.createReadyToSubmitOrder(
+      mockOrderId,
+      UUID.randomUUID(),
+      requestType = RequestType.VARIATION,
+      versionNumber = 1,
+    )
+    variation.additionalDocuments.clear()
+    variation.enforcementZoneConditions.clear()
+    order.versions.add(variation.getCurrentVersion())
+
+    val result = strategy.submitOrder(order, FmsOrderSource.CEMO)
+
+    assertThat(result.success).isTrue()
+    assertThat(result.monitoringOrderResult.payload)
+      .doesNotContain("Curfew timetable", "repeat_until", "\"days\"", "01:00:00")
+    val submitted = objectMapper.readValue(result.monitoringOrderResult.payload, MonitoringOrder::class.java)
+    assertThat(submitted.curfewDuration.orEmpty().flatMap { it.schedule.orEmpty() }).isNotEmpty()
   }
 
   @Test

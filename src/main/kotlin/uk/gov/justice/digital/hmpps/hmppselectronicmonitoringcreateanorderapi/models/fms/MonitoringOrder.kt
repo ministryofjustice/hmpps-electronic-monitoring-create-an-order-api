@@ -154,6 +154,7 @@ data class MonitoringOrder(
   @JsonProperty("curfew_end")
   var curfewEnd: String? = "",
   @JsonProperty("curfew_duration")
+  @JsonDeserialize(using = CurfewDurationDeserializer::class)
   var curfewDuration: MutableList<CurfewSchedule>? = mutableListOf(),
   @JsonProperty("trail_monitoring")
   var trailMonitoring: String? = "",

@@ -44,6 +44,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.PoliceAreasDDv6
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.ProbationDeliveryUnitsDDv6
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.YouthCustodyServiceRegionDDv6
+import java.time.LocalDate
 import java.util.UUID
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Offence as OffenceEntity
 
@@ -71,8 +72,11 @@ fun MonitoringOrder.toCurfewReleaseDateConditions(versionId: UUID): CurfewReleas
   )
 }
 
-fun MonitoringOrder.toCurfewTimeTable(versionId: UUID): List<CurfewTimeTable> = curfewDuration.orEmpty().flatMap {
-  it.toCurfewTimeTable(versionId)
+fun MonitoringOrder.toCurfewTimeTable(
+  versionId: UUID,
+  today: LocalDate = LocalDate.now(FmsDates.londonTimeZone),
+): List<CurfewTimeTable> = curfewDuration.orEmpty().flatMap {
+  it.toCurfewTimeTable(versionId, today)
 }
 
 fun MonitoringOrder.toTrailMonitoringConditions(versionId: UUID): TrailMonitoringConditions? {
