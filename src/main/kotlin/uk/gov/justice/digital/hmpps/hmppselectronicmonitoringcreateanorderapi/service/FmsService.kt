@@ -63,8 +63,35 @@ class FmsService(
       if (!caseId.isNullOrBlank()) {
         try {
           val lastFmsDetail = fmsClient.getLatestOrderDetails(caseId)
+          var monitoringOrder = lastFmsDetail.monitoringOrder
 
-          val result = lastFmsDetail.toOrderVersion(
+          val linkedDualTagCase = lastFmsDetail.linkedDualTagCase
+          if (linkedDualTagCase.isNotBlank()) {
+            try {
+              val linkedMonitoringOrder = fmsClient.getLatestOrderDetails(linkedDualTagCase).monitoringOrder
+              val linkedAlcohol = linkedMonitoringOrder.enforceableCondition.orEmpty().firstOrNull { it.isAlcohol() }
+              if (linkedAlcohol != null) {
+                monitoringOrder = monitoringOrder.copy(
+                  enforceableCondition = (
+                    monitoringOrder.enforceableCondition.orEmpty().filterNot { it.isAlcohol() } + linkedAlcohol
+                    ).toMutableList(),
+                  abstinence = linkedMonitoringOrder.abstinence,
+                )
+              }
+            } catch (ex: CreateSercoEntityException) {
+              eventService.recordEvent(
+                "Failed to retrieve linked dual tag order from FMS: $linkedDualTagCase",
+                mapOf(
+                  "error" to (ex.message ?: ""),
+                  "caseId" to caseId,
+                  "linkedDualTagCase" to linkedDualTagCase,
+                ),
+              )
+              return null
+            }
+          }
+
+          val result = lastFmsDetail.copy(monitoringOrder = monitoringOrder).toOrderVersion(
             order.id,
             order.username,
             OrderStatus.IN_PROGRESS,
@@ -75,7 +102,7 @@ class FmsService(
           val orderDetails = FmsOrderDetails(
             caseId = lastFmsDetail.caseId,
             deviceWearerAsJson = objectMapper.writeValueAsString(lastFmsDetail.deviceWearer),
-            monitoringOrderAsJson = objectMapper.writeValueAsString(lastFmsDetail.monitoringOrder),
+            monitoringOrderAsJson = objectMapper.writeValueAsString(monitoringOrder),
           )
 
           fmsOrderDetailsRepository.save(orderDetails)
