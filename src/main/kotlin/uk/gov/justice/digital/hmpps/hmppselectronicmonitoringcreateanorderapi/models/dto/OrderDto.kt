@@ -29,6 +29,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DataDictionaryVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.util.*
 
@@ -110,4 +111,5 @@ data class OrderDto(
   val ownerCohort: String? = null,
   val isOwner: Boolean = false,
   val isSentencingAct: Boolean? = null,
+  val cvlLicenceApproval: LocalDateTime? = null,
 )

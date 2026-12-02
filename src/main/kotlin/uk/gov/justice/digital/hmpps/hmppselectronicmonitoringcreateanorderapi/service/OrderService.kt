@@ -162,6 +162,7 @@ class OrderService(
         val newVersionId = id
         variationDetails = null
         isSentencingAct = currentVersion.isSentencingAct
+        cvlLicenceApproval = currentVersion.cvlLicenceApproval
 
         orderParameters =
           sourceVersion.orderParameters?.copy(versionId = newVersionId, id = UUID.randomUUID(), haveLicence = null)

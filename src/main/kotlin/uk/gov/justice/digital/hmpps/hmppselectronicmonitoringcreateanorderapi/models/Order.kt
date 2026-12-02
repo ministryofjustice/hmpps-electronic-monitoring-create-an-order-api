@@ -11,6 +11,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 import java.util.*
@@ -334,6 +335,14 @@ data class Order(
     }
     set(isSentencingAct) {
       getCurrentVersion().isSentencingAct = isSentencingAct
+    }
+
+  var cvlLicenceApproval: LocalDateTime?
+    get() {
+      return getCurrentVersion().cvlLicenceApproval
+    }
+    set(cvlLicenceApproval) {
+      getCurrentVersion().cvlLicenceApproval = cvlLicenceApproval
     }
 
   var deviceWearerAdditionalInfo: String?

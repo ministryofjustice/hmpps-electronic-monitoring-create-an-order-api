@@ -44,6 +44,7 @@ class DeviceWearerDetailsService(
         val licence = licenceSummary?.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
         if (licence != null) {
           val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
+          order.cvlLicenceApproval = licenceSummary.approvedDateTime
           monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
         }
       } catch (e: BadRequestException) {
