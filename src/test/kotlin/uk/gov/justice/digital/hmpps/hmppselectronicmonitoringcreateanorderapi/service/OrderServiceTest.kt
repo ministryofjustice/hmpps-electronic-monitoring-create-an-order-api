@@ -62,10 +62,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.SubmissionStatus
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsDeviceWearerSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsMonitoringOrderSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.MonitoringOrder
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toCurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.OrderRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.projections.OrderVersionListInformation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
@@ -1656,6 +1660,45 @@ class OrderServiceTest {
         whenever(userCohortService.getUserCohort(authentication)).thenReturn(mockUserCohort)
         whenever(userCohortService.matchesNotifyingOrg(mockUserCohort.cohort, "PRISON")).thenReturn(true)
         whenever(fmsService.getLatestOrderVersion(order)).thenReturn(mockVersion)
+      }
+
+      @Test
+      fun `It copies the imported curfew enforceable period without extending the new draft`() {
+        val sourceEnd = order.getMonitoringEndDate()
+        val importedId = UUID.randomUUID()
+        val dto = MonitoringOrder(
+          orderStart = "2026-11-30 00:00:00",
+          orderEnd = "2027-05-30 22:59:00",
+          curfewStart = "2026-11-30 19:00:00",
+          curfewEnd = "2027-05-31 07:00:00",
+          enforceableCondition = mutableListOf(
+            EnforceableCondition("Curfew with EM", "2026-11-30 00:00:00", "2027-05-30 23:59:00"),
+          ),
+        )
+        val importedCurfew = requireNotNull(dto.toCurfewConditions(importedId))
+        val importedVersion = OrderVersion(
+          id = importedId,
+          orderId = order.id,
+          username = "fms-user",
+          status = OrderStatus.IN_PROGRESS,
+          type = RequestType.VARIATION,
+          dataDictionaryVersion = DataDictionaryVersion.DDV7,
+          deviceWearer = DeviceWearer(versionId = importedId),
+          monitoringConditions = dto.toMonitoringConditions(importedId),
+          curfewConditions = importedCurfew,
+        )
+        whenever(fmsService.getLatestOrderVersion(order)).thenReturn(importedVersion)
+
+        service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+        val draft = order.getCurrentVersion()
+        val copiedCurfew = requireNotNull(draft.curfewConditions)
+        assertThat(draft.getMonitoringEndDate()?.toInstant().toString()).isEqualTo("2027-05-30T22:59:00Z")
+        assertThat(copiedCurfew.startDate).isEqualTo(importedCurfew.startDate)
+        assertThat(copiedCurfew.endDate).isEqualTo(importedCurfew.endDate)
+        assertThat(copiedCurfew.id).isNotEqualTo(importedCurfew.id)
+        assertThat(copiedCurfew.versionId).isEqualTo(draft.id)
+        assertThat(order.versions.first().getMonitoringEndDate()).isEqualTo(sourceEnd)
       }
 
       @Test

@@ -50,13 +50,34 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 
 private val log = LoggerFactory.getLogger(MonitoringOrder::class.java)
 
+internal fun MonitoringOrder.getCurfewEnforceableCondition(): EnforceableCondition? {
+  if (curfewStart.isNullOrBlank()) return null
+  return enforceableCondition.orEmpty().singleOrNull { it.isCurfew() }
+}
+
+internal fun MonitoringOrder.withImportedCurfewDates(): MonitoringOrder {
+  val curfew = getCurfewEnforceableCondition() ?: return this
+  fun importedDate(date: String?, fallback: String?): String? = date?.takeIf { it.isNotBlank() }
+    ?.let { FmsDates.getBritishDateAndTime(FmsDates.parseDateOrDateTime(it)) } ?: fallback
+
+  return copy(
+    curfewStart = importedDate(curfew.startDate, curfewStart),
+    curfewEnd = importedDate(curfew.endDate, curfewEnd),
+  )
+}
+
 fun MonitoringOrder.toCurfewConditions(versionId: UUID): CurfewConditions? {
   if (curfewStart.isNullOrBlank()) return null
 
+  // Schedule boundaries can include the final overnight curfew beyond the enforceable period.
+  val curfew = getCurfewEnforceableCondition()
+  val startDate = curfew?.startDate?.takeIf { it.isNotBlank() } ?: curfewStart
+  val endDate = curfew?.endDate?.takeIf { it.isNotBlank() } ?: curfewEnd
+
   return CurfewConditions(
     versionId = versionId,
-    startDate = FmsDates.parseDateOrDateTime(curfewStart ?: ""),
-    endDate = FmsDates.parseDateOrDateTimeOrNull(curfewEnd ?: ""),
+    startDate = FmsDates.parseDateOrDateTime(startDate ?: ""),
+    endDate = FmsDates.parseDateOrDateTimeOrNull(endDate ?: ""),
     curfewAdditionalDetails = curfewDescription,
   )
 }
