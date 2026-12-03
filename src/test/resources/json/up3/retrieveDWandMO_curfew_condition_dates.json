@@ -1,0 +1,60 @@
+{
+  "result": [
+    {
+      "message": "The request has been processed successfully.",
+      "payload": {
+        "case_id": "CURFEW_DATES_CASE",
+        "linked_dual_tag_case": "",
+        "device_wearer": {
+          "first_name": "Test",
+          "last_name": "Wearer",
+          "date_of_birth": "1990-01-01",
+          "adult_child": "Adult",
+          "sex": "Male",
+          "gender_identity": "Male",
+          "no_fixed_address": "false"
+        },
+        "monitoring_order": {
+          "order_id": "00000000-0000-0000-0000-000000000004",
+          "order_type": "Post Release",
+          "condition_type": "License Condition of a Custodial Order",
+          "order_start": "2026-11-30 00:00:00",
+          "order_end": "2027-05-30 22:59:00",
+          "order_variation_date": "2026-11-30 00:00:00",
+          "order_variation_details": "",
+          "service_end_date": "2027-05-30",
+          "curfew_start": "2026-11-30 19:00:00",
+          "curfew_end": "2027-05-31 07:00:00",
+          "curfew_description": "Test curfew details",
+          "exclusion_zones": [],
+          "inclusion_zones": [],
+          "restriction_zones": [],
+          "issp": "No",
+          "hdc": "No",
+          "enforceable_condition": [
+            {
+              "condition": "Location Monitoring (Fitted Device)",
+              "start_date": "2026-11-30 00:00:00",
+              "end_date": "2027-05-30 23:59:00"
+            },
+            {
+              "condition": "Curfew with EM",
+              "start_date": "2026-11-30 00:00:00",
+              "end_date": "2027-05-30 23:59:00"
+            }
+          ],
+          "curfew_duration": [
+            {
+              "location": "primary",
+              "allday": "",
+              "schedule": [{ "day": "Mo", "start": "19:00:00", "end": "07:00:00" }]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+
+
+

@@ -1,7 +1,11 @@
 package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DeviceType
@@ -47,6 +51,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 class MonitoringOrderReverseMappingTest {
@@ -98,8 +103,8 @@ class MonitoringOrderReverseMappingTest {
   @Test
   fun `it should map curfew conditions when curfew start is present`() {
     val dto = monitoringOrderDto.copy(
-      curfewStart = "2000-07-01 08:00:00",
-      curfewEnd = "2001-07-01 08:00:00",
+      curfewStart = "2000-07-01",
+      curfewEnd = "2001-07-01",
       curfewDescription = "wears a tag",
     )
     val curfew = dto.toCurfewConditions(versionId)
@@ -107,10 +112,10 @@ class MonitoringOrderReverseMappingTest {
     assertThat(curfew).isNotNull
     assertThat(curfew!!.versionId).isEqualTo(versionId)
     assertThat(curfew.startDate).isEqualTo(
-      ZonedDateTime.of(2000, 7, 1, 8, 0, 0, 0, ZoneId.of("Europe/London")),
+      ZonedDateTime.of(2000, 7, 1, 0, 0, 0, 0, ZoneId.of("Europe/London")),
     )
     assertThat(curfew.endDate).isEqualTo(
-      ZonedDateTime.of(2001, 7, 1, 8, 0, 0, 0, ZoneId.of("Europe/London")),
+      ZonedDateTime.of(2001, 7, 1, 0, 0, 0, 0, ZoneId.of("Europe/London")),
     )
     assertThat(curfew.curfewAdditionalDetails).isEqualTo("wears a tag")
   }
@@ -118,6 +123,159 @@ class MonitoringOrderReverseMappingTest {
   @Test
   fun `it should not build curfew conditions when curfew start is blank`() {
     assertThat(monitoringOrderDto.toCurfewConditions(versionId)).isNull()
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = [" ", "\t"])
+  fun `it should not restore curfew from an enforceable condition when curfew start is missing`(curfewStart: String?) {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = curfewStart,
+      curfewEnd = "2027-05-16",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Curfew with EM", "2026-11-16 00:00:00", "2027-05-16 23:59:00"),
+      ),
+    )
+
+    assertThat(dto.toCurfewConditions(versionId)).isNull()
+  }
+
+  @Test
+  fun `it should prefer enforceable condition timestamps over date-only curfew fields`() {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-16",
+      curfewEnd = "2027-05-16",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Curfew with EM", "2026-11-16 08:00:00", "2027-05-16 23:59:00"),
+      ),
+    )
+
+    val curfew = requireNotNull(dto.toCurfewConditions(versionId))
+
+    assertThat(requireNotNull(curfew.startDate).toInstant().toString()).isEqualTo("2026-11-16T08:00:00Z")
+    assertThat(curfew.endDate?.toInstant().toString()).isEqualTo("2027-05-16T22:59:00Z")
+    assertThat(curfew.versionId).isEqualTo(versionId)
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = [" "])
+  fun `it should use enforceable condition end when legacy end is missing`(curfewEnd: String?) {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-16",
+      curfewEnd = curfewEnd,
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Curfew with EM", "2026-11-16 00:00:00", "2027-05-16 23:59:00"),
+      ),
+    )
+
+    val curfew = requireNotNull(dto.toCurfewConditions(versionId))
+
+    assertThat(curfew.endDate?.toInstant().toString()).isEqualTo("2027-05-16T22:59:00Z")
+  }
+
+  @Test
+  fun `it should import the curfew enforceable period rather than overnight timetable boundaries`() {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30 19:00:00",
+      curfewEnd = "2027-05-31 07:00:00",
+      curfewDescription = "curfew details",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Location Monitoring (Fitted Device)", "2026-11-30 08:00:00", "2027-06-01 23:59:00"),
+        EnforceableCondition("Curfew with EM", "2026-11-30 00:00:00", "2027-05-30 23:59:00"),
+      ),
+    )
+
+    val curfew = requireNotNull(dto.toCurfewConditions(versionId))
+
+    assertThat(curfew.startDate?.toInstant().toString()).isEqualTo("2026-11-30T00:00:00Z")
+    assertThat(curfew.endDate?.toInstant().toString()).isEqualTo("2027-05-30T22:59:00Z")
+    assertThat(curfew.versionId).isEqualTo(versionId)
+    assertThat(curfew.curfewAdditionalDetails).isEqualTo("curfew details")
+    assertThat(dto.curfewStart).isEqualTo("2026-11-30 19:00:00")
+    assertThat(dto.curfewEnd).isEqualTo("2027-05-31 07:00:00")
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = [" ", "\t"])
+  fun `it should fall back independently for missing enforceable condition dates`(missingDate: String?) {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30 19:00:00",
+      curfewEnd = "2027-05-31 07:00:00",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Curfew with EM", missingDate, "2027-05-30 23:59:00"),
+      ),
+    )
+    val missingStart = requireNotNull(dto.toCurfewConditions(versionId))
+    assertThat(missingStart.startDate?.toInstant().toString()).isEqualTo("2026-11-30T19:00:00Z")
+    assertThat(missingStart.endDate?.toInstant().toString()).isEqualTo("2027-05-30T22:59:00Z")
+
+    val missingEnd = requireNotNull(
+      dto.copy(
+        enforceableCondition = mutableListOf(
+          EnforceableCondition("Curfew with EM", "2026-11-30 00:00:00", missingDate),
+        ),
+      ).toCurfewConditions(versionId),
+    )
+    assertThat(missingEnd.startDate?.toInstant().toString()).isEqualTo("2026-11-30T00:00:00Z")
+    assertThat(missingEnd.endDate?.toInstant().toString()).isEqualTo("2027-05-31T06:00:00Z")
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = [" "])
+  fun `it should leave curfew end null when both sources lack it`(missingDate: String?) {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30",
+      curfewEnd = missingDate,
+      enforceableCondition = mutableListOf(EnforceableCondition("Curfew with EM", null, missingDate)),
+    )
+
+    assertThat(requireNotNull(dto.toCurfewConditions(versionId)).endDate).isNull()
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = ["Curfew", "curfew with em", "Curfew with EM ", "AML"])
+  fun `it should retain legacy dates when the curfew condition label does not match`(condition: String?) {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30",
+      curfewEnd = "2027-05-30",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition(condition, "2026-11-30 08:00:00", "2027-05-30 23:59:00"),
+      ),
+    )
+
+    val curfew = requireNotNull(dto.toCurfewConditions(versionId))
+    assertThat(curfew.startDate?.toInstant().toString()).isEqualTo("2026-11-30T00:00:00Z")
+    assertThat(curfew.endDate?.toInstant().toString()).isEqualTo("2027-05-29T23:00:00Z")
+  }
+
+  @Test
+  fun `it should fall back to legacy dates instead of choosing an ambiguous curfew condition`() {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30",
+      curfewEnd = "2027-05-30",
+      enforceableCondition = mutableListOf(
+        EnforceableCondition("Curfew with EM", "2026-11-30 00:00:00", "2027-05-30 23:59:00"),
+        EnforceableCondition("Curfew with EM", "2025-11-30 00:00:00", "2026-05-30 23:59:00"),
+      ),
+    )
+
+    val curfew = requireNotNull(dto.toCurfewConditions(versionId))
+    assertThat(curfew.endDate?.toInstant().toString()).isEqualTo("2027-05-29T23:00:00Z")
+  }
+
+  @Test
+  fun `it should reject malformed enforceable dates rather than silently use legacy dates`() {
+    val dto = monitoringOrderDto.copy(
+      curfewStart = "2026-11-30",
+      curfewEnd = "2027-05-30",
+      enforceableCondition = mutableListOf(EnforceableCondition("Curfew with EM", "invalid-date", null)),
+    )
+
+    assertThatThrownBy { dto.toCurfewConditions(versionId) }.isInstanceOf(DateTimeParseException::class.java)
   }
 
   @Test
@@ -373,6 +531,38 @@ class MonitoringOrderReverseMappingTest {
   }
 
   @Test
+  fun `it should map restriction zones`() {
+    val dto = monitoringOrderDto.copy(
+      restrictionZones = mutableListOf(Zone("restriction", "", "2000-07-01", "2001-07-01")),
+    )
+
+    val zones = dto.toEnforcementZoneConditions(versionId)
+
+    assertThat(zones).hasSize(1)
+    assertThat(zones.single().zoneType).isEqualTo(EnforcementZoneType.RESTRICTION)
+  }
+
+  @Test
+  fun `it should map restriction zones after exclusion and inclusion zones`() {
+    val dto = monitoringOrderDto.copy(
+      exclusionZones = mutableListOf(Zone("exclusion", "", "2000-07-01", "")),
+      inclusionZones = mutableListOf(Zone("inclusion", "", "2000-07-01", "")),
+      restrictionZones = mutableListOf(Zone("restriction", "", "2000-07-01", "")),
+    )
+
+    val zones = dto.toEnforcementZoneConditions(versionId)
+
+    assertThat(zones.map { it.zoneType }).containsExactly(
+      EnforcementZoneType.EXCLUSION,
+      EnforcementZoneType.INCLUSION,
+      EnforcementZoneType.RESTRICTION,
+    )
+    assertThat(zones.map { it.zoneId }).containsExactly(0, 1, 2)
+    assertThat(zones.map { it.versionId }).containsOnly(versionId)
+    assertThat(zones.map { it.id }).doesNotHaveDuplicates()
+  }
+
+  @Test
   fun `it should map variation details when order variation date is present`() {
     val dto = monitoringOrderDto.copy(
       orderVariationDate = "2000-07-01 08:00:00",
@@ -471,6 +661,25 @@ class MonitoringOrderReverseMappingTest {
     assertThat(offences[0].offenceType).isEqualTo(Offence.ROBBERY.name)
     assertThat(offences[0].offenceDate).isEqualTo(
       ZonedDateTime.of(2000, 7, 1, 0, 0, 0, 0, ZoneId.of("Europe/London")),
+    )
+  }
+
+  @Test
+  fun `it should map FMS offences when label casing differs`() {
+    val dto = monitoringOrderDto.copy(
+      offences = mutableListOf(
+        OffenceData(offence = "Summary non-motoring"),
+        OffenceData(offence = "Summary motoring"),
+        OffenceData(offence = "Fraud offences"),
+      ),
+    )
+
+    val offences = dto.toOffences(versionId)
+
+    assertThat(offences.map { it.offenceType }).containsExactly(
+      Offence.SUMMARY_NON_MOTORING.name,
+      Offence.SUMMARY_MOTORING.name,
+      Offence.FRAUD_OFFENCES.name,
     )
   }
 
