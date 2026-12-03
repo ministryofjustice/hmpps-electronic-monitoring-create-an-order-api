@@ -35,6 +35,8 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.co
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.config.FeatureFlags
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.BadRequestException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.ForbiddenException
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.OrderChangeException
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.SubmitOrderException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AdditionalDocument
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DeviceWearer
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.InstallationAppointment
@@ -42,12 +44,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.InterestedParties
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.StatusUpdate
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.Cohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.UserCohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.CreateOrderDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderSearchResultDeviceWearerDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderSearchResultDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderSearchResultMonitoringConditionsDto
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DataDictionaryVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DocumentType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FmsOrderSource
@@ -57,13 +61,19 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderListView
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.Prison
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.SubmissionStatus
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsDeviceWearerSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsMonitoringOrderSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.MonitoringOrder
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toCurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.OrderRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.projections.OrderVersionListInformation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
 import java.time.OffsetDateTime
@@ -75,6 +85,8 @@ import java.util.*
 @JsonTest
 class OrderServiceTest {
   private lateinit var repo: OrderRepository
+  private val statusUpdateRepo: StatusUpdateRepository = mock()
+  private val statusUpdates = mutableListOf<StatusUpdate>()
   private lateinit var fmsService: FmsService
   private lateinit var service: OrderService
   private lateinit var userCohortService: UserCohortService
@@ -91,16 +103,26 @@ class OrderServiceTest {
     manageUserApi = mock()
     val featureFlags = FeatureFlags(ddV6CourtMappings = true, dataDictionaryVersion = DataDictionaryVersion.DDV4)
 
-    service = OrderService(fmsService, featureFlags, manageUserApi)
+    service = OrderService(fmsService, featureFlags, manageUserApi, statusUpdateRepo)
     service.orderRepo = repo
-    authentication = mock(AuthAwareAuthenticationToken::class.java)
+    val authAwareAuthentication = mock(AuthAwareAuthenticationToken::class.java)
+    whenever(authAwareAuthentication.getUserFullName()).thenReturn("Mock User")
+    authentication = authAwareAuthentication
     whenever(authentication.token).thenReturn(mock<Jwt>())
     whenever(authentication.name).thenReturn("mockUser")
     whenever(userCohortService.getUserCohort(authentication)).thenReturn(UserCohort(Cohort.OTHER))
+    whenever(fmsService.getCaseState(any())).thenReturn(CaseState.AWAITING_VALIDATION)
     val context = SecurityContextHolder.createEmptyContext()
-    context.authentication = authentication
+    context.authentication = authAwareAuthentication
     SecurityContextHolder.setContext(context)
     whenever(repo.save(any<Order>())).thenReturn(TestUtilities.createReadyToSubmitOrder())
+    whenever(statusUpdateRepo.save(any<StatusUpdate>())).thenAnswer {
+      it.getArgument<StatusUpdate>(0).also(statusUpdates::add)
+    }
+    whenever(statusUpdateRepo.findAllByOrderId(any())).thenAnswer {
+      val orderId = it.getArgument<UUID>(0)
+      statusUpdates.filter { update -> update.orderId == orderId }
+    }
     service.userCohortService = userCohortService
   }
 
@@ -279,6 +301,13 @@ class OrderServiceTest {
   }
 
   @Test
+  fun `Creating an order records a CREATED status update by the user`() {
+    val result = service.createOrder("mockUser", CreateOrderDto())
+
+    assertSingleStatusUpdate(result, ProcessingStatus.CREATED)
+  }
+
+  @Test
   fun `Create a standalone variation with Sentencing Act unset`() {
     val result = service.createOrder("mockUser", CreateOrderDto(RequestType.VARIATION))
 
@@ -323,6 +352,54 @@ class OrderServiceTest {
       verify(repo, times(1)).save(capture())
       assertThat(firstValue.getCurrentVersion().submittedBy).isEqualTo("mockName")
     }
+  }
+
+  @Test
+  fun `Submitting an order records a SUBMITTED status update by the user`() {
+    val mockOrder = TestUtilities.createReadyToSubmitOrder(username = "mockUser")
+    whenever(repo.findById(mockOrder.id)).thenReturn(Optional.of(mockOrder))
+    whenever(fmsService.submitOrder(any<Order>(), eq(FmsOrderSource.CEMO))).thenReturn(
+      FmsSubmissionResult(
+        orderId = mockOrder.getCurrentVersion().id,
+        deviceWearerResult = FmsDeviceWearerSubmissionResult(
+          status = SubmissionStatus.SUCCESS,
+          deviceWearerId = "mockDeviceWearerId",
+        ),
+        monitoringOrderResult = FmsMonitoringOrderSubmissionResult(
+          status = SubmissionStatus.SUCCESS,
+          monitoringOrderId = "mockMonitoringOrderId",
+        ),
+        orderSource = FmsOrderSource.CEMO,
+        strategy = FmsSubmissionStrategyKind.ORDER,
+      ),
+    )
+    whenever(repo.save(any<Order>())).thenReturn(mockOrder)
+
+    service.submitOrder(mockOrder.id, authentication, "mockName")
+
+    assertSingleStatusUpdate(mockOrder, ProcessingStatus.SUBMITTED)
+  }
+
+  @Test
+  fun `A failed submission records a SUBMISSION_FAILED status update by the user`() {
+    val mockOrder = TestUtilities.createReadyToSubmitOrder(username = "mockUser")
+    whenever(repo.findById(mockOrder.id)).thenReturn(Optional.of(mockOrder))
+    whenever(fmsService.submitOrder(any<Order>(), eq(FmsOrderSource.CEMO))).thenThrow(RuntimeException("FMS down"))
+    whenever(repo.save(any<Order>())).thenReturn(mockOrder)
+
+    assertThrows<SubmitOrderException> { service.submitOrder(mockOrder.id, authentication, "mockName") }
+
+    assertSingleStatusUpdate(mockOrder, ProcessingStatus.SUBMISSION_FAILED)
+  }
+
+  private fun assertSingleStatusUpdate(order: Order, status: ProcessingStatus) {
+    val version = order.getCurrentVersion()
+    val update = statusUpdates.filter { it.orderVersionId == version.id }.single()
+    assertThat(update.orderId).isEqualTo(order.id)
+    assertThat(update.orderVersionType).isEqualTo(version.type)
+    assertThat(update.status).isEqualTo(status)
+    assertThat(update.statusUpdatedBy).isEqualTo("Mock User")
+    assertThat(update.statusUpdateReasons).isEmpty()
   }
 
   @Test
@@ -867,6 +944,7 @@ class OrderServiceTest {
       assertThat(exception.message).isEqualTo("New order version is not allowed for order with status $status")
     } else {
       service.createVersion(orderId, authentication, RequestType.VARIATION)
+      assertSingleStatusUpdate(order, ProcessingStatus.VERSION_CREATED)
       argumentCaptor<Order>().apply {
         verify(repo).save(capture())
         assertThat(firstValue.versions).hasSizeGreaterThanOrEqualTo(2)
@@ -915,7 +993,7 @@ class OrderServiceTest {
     @BeforeEach
     fun setup() {
       val featureFlags = FeatureFlags(ddV6CourtMappings = true, dataDictionaryVersion = DataDictionaryVersion.DDV5)
-      service = OrderService(fmsService, featureFlags, manageUserApi)
+      service = OrderService(fmsService, featureFlags, manageUserApi, statusUpdateRepo)
       service.userCohortService = userCohortService
       service.orderRepo = repo
       whenever(repo.findById(order.id)).thenReturn(Optional.of(order))
@@ -948,6 +1026,7 @@ class OrderServiceTest {
       @BeforeEach
       fun setup() {
         whenever(authentication.name).thenReturn(order.username)
+        order.orderParameters!!.havePhoto = true
         service.createVersion(order.id, authentication, RequestType.VARIATION)
       }
 
@@ -1001,9 +1080,8 @@ class OrderServiceTest {
             .isEqualTo(firstValue.versions.last().id)
           assertThat(firstValue.versions.last().orderParameters?.versionId)
             .isNotEqualTo(originalVersionId)
-          assertThat(
-            firstValue.versions.last().orderParameters?.havePhoto,
-          ).isEqualTo(originalVersion?.orderParameters?.havePhoto)
+          assertThat(firstValue.versions.last().orderParameters?.havePhoto).isFalse()
+          assertThat(originalVersion?.orderParameters?.havePhoto).isTrue()
         }
       }
 
@@ -1109,10 +1187,17 @@ class OrderServiceTest {
       }
 
       @Test
-      fun `It should not clone installationAndRisk`() {
+      fun `It should clone installationAndRisk referencing new version`() {
         argumentCaptor<Order>().apply {
           verify(repo, times(1)).save(capture())
-          assertThat(firstValue.versions.last().installationAndRisk).isNull()
+          val copiedRisk = firstValue.versions.last().installationAndRisk
+          assertThat(copiedRisk).isNotNull()
+          assertThat(copiedRisk?.id).isNotEqualTo(originalVersion?.installationAndRisk?.id)
+          assertThat(copiedRisk?.versionId).isEqualTo(firstValue.versions.last().id)
+          assertThat(copiedRisk)
+            .usingRecursiveComparison()
+            .ignoringFields("id", "versionId", "version")
+            .isEqualTo(originalVersion?.installationAndRisk)
         }
       }
 
@@ -1253,19 +1338,22 @@ class OrderServiceTest {
       }
 
       @Test
-      fun `It should clone additionalDocuments referencing new version`() {
+      fun `It should clone additionalDocuments except photos referencing new version`() {
         argumentCaptor<Order>().apply {
           verify(repo, times(1)).save(capture())
-          assertThat(firstValue.versions.last().additionalDocuments.count()).isEqualTo(2)
+          assertThat(firstValue.versions.last().additionalDocuments.map { it.fileType })
+            .containsExactly(DocumentType.LICENCE)
+          assertThat(originalVersion?.additionalDocuments?.map { it.fileType })
+            .containsExactly(DocumentType.LICENCE, DocumentType.PHOTO_ID)
 
           firstValue.versions.last().additionalDocuments.forEach {
             assertThat(it.versionId).isEqualTo(firstValue.versions.last().id)
             assertThat(it.versionId).isNotEqualTo(originalVersionId)
-          }
-          for (i in firstValue.versions.last().additionalDocuments.indices) {
-            val file = firstValue.versions.last().additionalDocuments[i]
-            val originalFile = originalVersion?.additionalDocuments[i]
-            assertThat(file)
+            val originalFile = originalVersion?.additionalDocuments?.single { document ->
+              document.documentId == it.documentId
+            }
+            assertThat(it.id).isNotEqualTo(originalFile?.id)
+            assertThat(it)
               .usingRecursiveComparison()
               .ignoringCollectionOrder()
               .ignoringFields(
@@ -1427,7 +1515,7 @@ class OrderServiceTest {
       @BeforeEach
       fun setup() {
         val featureFlags = FeatureFlags(ddV6CourtMappings = true, dataDictionaryVersion = DataDictionaryVersion.DDV5)
-        service = OrderService(fmsService, featureFlags, manageUserApi)
+        service = OrderService(fmsService, featureFlags, manageUserApi, statusUpdateRepo)
         service.orderRepo = repo
         service.userCohortService = userCohortService
         whenever(repo.findById(orderInPast.id)).thenReturn(Optional.of(orderInPast))
@@ -1477,11 +1565,11 @@ class OrderServiceTest {
       }
 
       @Test
-      fun `It should set previous version type to REJECTED`() {
+      fun `It should preserve the previous version type`() {
         argumentCaptor<Order>().apply {
           verify(repo, times(1)).save(capture())
           assertThat(firstValue.id).isEqualTo(order.id)
-          assertThat(firstValue.versions.first().type).isEqualTo(RequestType.REJECTED)
+          assertThat(firstValue.versions.first().type).isEqualTo(RequestType.REQUEST)
         }
       }
     }
@@ -1492,8 +1580,13 @@ class OrderServiceTest {
       private val inThePast = ZonedDateTime.now().minusMonths(1)
       private val inTheFuture = ZonedDateTime.now().plusMonths(1)
       private val allDocuments = listOf(DocumentType.LICENCE, DocumentType.COURT_ORDER, DocumentType.PHOTO_ID)
+      private val variationDocuments = listOf(DocumentType.LICENCE, DocumentType.COURT_ORDER)
 
-      private fun submittedOrder(startDate: ZonedDateTime, status: OrderStatus = OrderStatus.SUBMITTED): Order {
+      private fun submittedOrder(
+        startDate: ZonedDateTime,
+        status: OrderStatus = OrderStatus.SUBMITTED,
+        requestType: RequestType = RequestType.REQUEST,
+      ): Order {
         val versionId = UUID.randomUUID()
         return TestUtilities.createReadyToSubmitOrder(
           versionId = versionId,
@@ -1501,6 +1594,7 @@ class OrderServiceTest {
           username = authentication.name,
           startDate = startDate,
           endDate = ZonedDateTime.now().plusMonths(6),
+          requestType = requestType,
           documents = allDocuments
             .map { AdditionalDocument(versionId = versionId, fileType = it, documentId = UUID.randomUUID()) }
             .toMutableList(),
@@ -1520,15 +1614,22 @@ class OrderServiceTest {
 
       private fun OrderVersion.documentTypes() = additionalDocuments.map { it.fileType }
 
-      @ParameterizedTest(name = "{0}")
+      @ParameterizedTest(name = "{0} - {1}")
       @MethodSource(
-        "uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderServiceTest#variationTypes",
+        "uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderServiceTest#licenceReconfirmationScenarios",
       )
-      fun `A probation user changing a past-dated order does not keep the licence`(type: RequestType) {
-        val change = changeAs(Cohort.PROBATION, submittedOrder(startDate = inThePast), type)
+      fun `Prison and probation users changing a past-dated order do not keep the licence`(
+        cohort: Cohort,
+        type: RequestType,
+      ) {
+        val order = submittedOrder(startDate = inThePast)
+        val sourceVersion = order.getCurrentVersion()
 
-        assertThat(change.documentTypes()).containsExactlyInAnyOrder(DocumentType.COURT_ORDER, DocumentType.PHOTO_ID)
+        val change = changeAs(cohort, order, type)
+
+        assertThat(change.documentTypes()).containsExactly(DocumentType.COURT_ORDER)
         assertThat(change.orderParameters?.haveCourtOrder).isTrue()
+        assertThat(sourceVersion.documentTypes()).containsExactlyInAnyOrderElementsOf(allDocuments)
       }
 
       @Test
@@ -1540,26 +1641,28 @@ class OrderServiceTest {
         assertThat(change.documentTypes()).doesNotContain(DocumentType.LICENCE)
       }
 
-      @Test
-      fun `A probation user changing a future-dated order keeps the licence`() {
-        val change = changeAs(Cohort.PROBATION, submittedOrder(startDate = inTheFuture))
+      @ParameterizedTest
+      @EnumSource(value = Cohort::class, names = ["PROBATION", "PRISON"])
+      fun `Prison and probation users changing a future-dated order keep the licence`(cohort: Cohort) {
+        val change = changeAs(cohort, submittedOrder(startDate = inTheFuture))
 
-        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(allDocuments)
+        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(variationDocuments)
       }
 
       @ParameterizedTest(name = "{0}")
       @MethodSource(
-        "uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderServiceTest#nonProbationCohorts",
+        "uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderServiceTest#cohortsRetainingLicence",
       )
-      fun `A non-probation user changing a past-dated order keeps the licence`(cohort: Cohort) {
+      fun `Users outside prison and probation changing a past-dated order keep the licence`(cohort: Cohort) {
         val change = changeAs(cohort, submittedOrder(startDate = inThePast))
 
-        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(allDocuments)
+        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(variationDocuments)
       }
 
       @Test
       fun `A probation user amending a rejected order keeps the licence`() {
-        val order = submittedOrder(startDate = inThePast, status = OrderStatus.REJECTED)
+        val order =
+          submittedOrder(startDate = inThePast, status = OrderStatus.REJECTED, requestType = RequestType.VARIATION)
 
         val change = changeAs(Cohort.PROBATION, order, RequestType.AMEND_ORIGINAL_REQUEST)
 
@@ -1568,11 +1671,12 @@ class OrderServiceTest {
 
       @Test
       fun `A probation user making a variation from a rejected order keeps the licence`() {
-        val order = submittedOrder(startDate = inThePast, status = OrderStatus.REJECTED)
+        val order =
+          submittedOrder(startDate = inThePast, status = OrderStatus.REJECTED, requestType = RequestType.VARIATION)
 
         val change = changeAs(Cohort.PROBATION, order)
 
-        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(allDocuments)
+        assertThat(change.documentTypes()).containsExactlyInAnyOrderElementsOf(variationDocuments)
       }
 
       @ParameterizedTest(name = "{0}")
@@ -1608,6 +1712,7 @@ class OrderServiceTest {
     inner class CreateVersionFromFms {
       @BeforeEach
       fun setup() {
+        order.monitoringConditions!!.startDate = ZonedDateTime.now().minusMonths(1)
         val mockVersionId = UUID.randomUUID()
         val mockVersion = OrderVersion(
           id = mockVersionId,
@@ -1628,17 +1733,58 @@ class OrderServiceTest {
       }
 
       @Test
+      fun `It copies the imported curfew enforceable period without extending the new draft`() {
+        val sourceEnd = order.getMonitoringEndDate()
+        val importedId = UUID.randomUUID()
+        val dto = MonitoringOrder(
+          orderStart = "2026-11-30 00:00:00",
+          orderEnd = "2027-05-30 22:59:00",
+          curfewStart = "2026-11-30 19:00:00",
+          curfewEnd = "2027-05-31 07:00:00",
+          enforceableCondition = mutableListOf(
+            EnforceableCondition("Curfew with EM", "2026-11-30 00:00:00", "2027-05-30 23:59:00"),
+          ),
+        )
+        val importedCurfew = requireNotNull(dto.toCurfewConditions(importedId))
+        val importedVersion = OrderVersion(
+          id = importedId,
+          orderId = order.id,
+          username = "fms-user",
+          status = OrderStatus.IN_PROGRESS,
+          type = RequestType.VARIATION,
+          dataDictionaryVersion = DataDictionaryVersion.DDV7,
+          deviceWearer = DeviceWearer(versionId = importedId),
+          monitoringConditions = dto.toMonitoringConditions(importedId),
+          curfewConditions = importedCurfew,
+        )
+        whenever(fmsService.getLatestOrderVersion(order)).thenReturn(importedVersion)
+
+        service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+        val draft = order.getCurrentVersion()
+        val copiedCurfew = requireNotNull(draft.curfewConditions)
+        assertThat(draft.getMonitoringEndDate()?.toInstant().toString()).isEqualTo("2027-05-30T22:59:00Z")
+        assertThat(copiedCurfew.startDate).isEqualTo(importedCurfew.startDate)
+        assertThat(copiedCurfew.endDate).isEqualTo(importedCurfew.endDate)
+        assertThat(copiedCurfew.id).isNotEqualTo(importedCurfew.id)
+        assertThat(copiedCurfew.versionId).isEqualTo(draft.id)
+        assertThat(order.versions.first().getMonitoringEndDate()).isEqualTo(sourceEnd)
+      }
+
+      @Test
       fun `It inherits Sentencing Act from the order rather than FMS`() {
         order.isSentencingAct = true
 
         service.createVersion(order.id, authentication, RequestType.VARIATION)
 
         assertThat(order.versions.last().isSentencingAct).isTrue()
+        verify(fmsService).getLatestOrderVersion(order)
       }
 
       @Test
       fun `It should create an new order version from fms version`() {
         service.createVersion(order.id, authentication, RequestType.VARIATION)
+        verify(fmsService).getLatestOrderVersion(order)
         argumentCaptor<Order>().apply {
           verify(repo, times(1)).save(capture())
           assertThat(firstValue.id).isEqualTo(order.id)
@@ -1652,6 +1798,446 @@ class OrderServiceTest {
           assertThat(firstValue.versions.last().versionId).isEqualTo(1)
         }
       }
+
+      @Test
+      fun `It should keep the stored form for a future-dated order without retrieving FMS data`() {
+        order.monitoringConditions!!.startDate = mockStartDate
+        val sourceDeviceWearer = order.deviceWearer
+
+        service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+        verify(fmsService, never()).getLatestOrderVersion(order)
+        assertThat(order.deviceWearer)
+          .usingRecursiveComparison()
+          .ignoringFields("id", "versionId", "version")
+          .isEqualTo(sourceDeviceWearer)
+      }
+
+      @Test
+      fun `It retrieves the latest FMS version when creating a change to an approved community order`() {
+        val approvedVariation = TestUtilities.createReadyToSubmitOrder(
+          id = UUID.randomUUID(),
+          status = OrderStatus.SUBMITTED,
+          requestType = RequestType.VARIATION,
+          versionNumber = 1,
+          startDate = ZonedDateTime.now().minusMonths(1),
+        )
+        val fmsDob = ZonedDateTime.parse("1990-04-01T00:00+01:00[Europe/London]")
+        val refreshedVersion = OrderVersion(
+          orderId = approvedVariation.id,
+          username = approvedVariation.username,
+          status = OrderStatus.IN_PROGRESS,
+          type = RequestType.VARIATION,
+          dataDictionaryVersion = DataDictionaryVersion.DDV6,
+          deviceWearer = approvedVariation.deviceWearer!!.copy(firstName = "Refreshed", dateOfBirth = fmsDob),
+        )
+        whenever(repo.findById(approvedVariation.id)).thenReturn(Optional.of(approvedVariation))
+        whenever(repo.save(approvedVariation)).thenReturn(approvedVariation)
+        whenever(authentication.name).thenReturn(approvedVariation.username)
+        whenever(fmsService.getLatestOrderVersion(approvedVariation)).thenReturn(refreshedVersion)
+
+        service.createVersion(approvedVariation.id, authentication, RequestType.VARIATION)
+
+        verify(fmsService).getLatestOrderVersion(approvedVariation)
+        assertThat(approvedVariation.versions.last().deviceWearer?.firstName).isEqualTo("Refreshed")
+        assertThat(approvedVariation.versions.last().deviceWearer?.dateOfBirth)
+          .isEqualTo(ZonedDateTime.parse("1990-04-01T00:00:00Z"))
+      }
+
+      @Test
+      fun `It uses the submitted variation start date when refreshing an in-progress variation`() {
+        val approvedVariation = TestUtilities.createReadyToSubmitOrder(
+          id = UUID.randomUUID(),
+          status = OrderStatus.SUBMITTED,
+          requestType = RequestType.VARIATION,
+          versionNumber = 1,
+          startDate = ZonedDateTime.now().minusMonths(1),
+        )
+        val submittedVersion = approvedVariation.getCurrentVersion()
+        val draftVersionId = UUID.randomUUID()
+        val draftVersion = submittedVersion.copy(
+          id = draftVersionId,
+          versionId = submittedVersion.versionId + 1,
+          status = OrderStatus.IN_PROGRESS,
+          deviceWearer = approvedVariation.deviceWearer!!.copy(
+            id = UUID.randomUUID(),
+            versionId = draftVersionId,
+            firstName = "Draft",
+          ),
+          monitoringConditions = approvedVariation.monitoringConditions!!.copy(
+            versionId = draftVersionId,
+            startDate = ZonedDateTime.now().plusMonths(1),
+          ),
+        )
+        approvedVariation.versions.add(draftVersion)
+        val fmsDateOfBirth = ZonedDateTime.parse("1990-04-01T00:00+01:00[Europe/London]")
+        val refreshedVersion = OrderVersion(
+          orderId = approvedVariation.id,
+          username = approvedVariation.username,
+          status = OrderStatus.IN_PROGRESS,
+          type = RequestType.VARIATION,
+          dataDictionaryVersion = DataDictionaryVersion.DDV6,
+          deviceWearer = approvedVariation.deviceWearer!!.copy(dateOfBirth = fmsDateOfBirth),
+        )
+        whenever(repo.findById(approvedVariation.id)).thenReturn(Optional.of(approvedVariation))
+        whenever(repo.save(approvedVariation)).thenReturn(approvedVariation)
+        whenever(authentication.name).thenReturn(approvedVariation.username)
+        whenever(fmsService.getLatestOrderVersion(approvedVariation)).thenReturn(refreshedVersion)
+
+        service.createVersion(approvedVariation.id, authentication, RequestType.VARIATION)
+
+        verify(fmsService).getLatestOrderVersion(approvedVariation)
+        assertThat(approvedVariation.versions.last().deviceWearer?.firstName).isEqualTo("Draft")
+        assertThat(approvedVariation.versions.last().deviceWearer?.dateOfBirth)
+          .isEqualTo(ZonedDateTime.parse("1990-04-01T00:00:00Z"))
+      }
+    }
+  }
+
+  @Nested
+  @DisplayName("Cancelled submission amendment")
+  inner class CancelledSubmissionReplacement {
+    @Test
+    fun `blocks variation creation when the submitted order FMS state is unknown`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(CaseState.UNKNOWN)
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      assertThatThrownBy { service.amendOrder(source.id, authentication) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode").isEqualTo("ORDER_CASE_STILL_PROCESSING")
+      assertThat(source.versions).hasSize(1)
+      verify(repo, never()).save(source)
+    }
+
+    @Test
+    fun `creates a variation version for a returned change order without fetching FMS state`() {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = OrderStatus.REJECTED,
+        username = "mockUser",
+        requestType = RequestType.VARIATION,
+      )
+      val rejectedVersion = source.getCurrentVersion()
+      rejectedVersion.fmsResultId = UUID.randomUUID()
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      val result = service.amendOrder(source.id, authentication)
+      val replacement = result.order
+
+      assertThat(replacement.id).isEqualTo(source.id)
+      assertThat(replacement.versions).hasSize(2)
+      assertThat(replacement.getCurrentVersion().id).isNotEqualTo(rejectedVersion.id)
+      assertThat(replacement.getCurrentVersion().versionId).isEqualTo(rejectedVersion.versionId + 1)
+      assertThat(replacement.status).isEqualTo(OrderStatus.IN_PROGRESS)
+      assertThat(replacement.type).isEqualTo(RequestType.VARIATION)
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.REJECTED)
+      assertThat(replacement.fmsResultId).isNull()
+      assertSingleStatusUpdate(replacement, ProcessingStatus.VERSION_CREATED)
+      assertThat(rejectedVersion.orderId).isEqualTo(source.id)
+      assertThat(rejectedVersion.status).isEqualTo(OrderStatus.REJECTED)
+      assertThat(rejectedVersion.type).isEqualTo(RequestType.VARIATION)
+      verify(fmsService, never()).getCaseState(source)
+      verify(repo).save(source)
+    }
+
+    @Test
+    fun `creates a new-order version for a returned new order without fetching FMS state`() {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = OrderStatus.REJECTED,
+        username = "mockUser",
+        requestType = RequestType.REQUEST,
+      )
+      val rejectedVersion = source.getCurrentVersion()
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      val result = service.amendOrder(source.id, authentication)
+      val amendedOrder = result.order
+
+      assertThat(amendedOrder.id).isEqualTo(source.id)
+      assertThat(amendedOrder.versions).hasSize(2)
+      assertThat(amendedOrder.getCurrentVersion().id).isNotEqualTo(rejectedVersion.id)
+      assertThat(amendedOrder.getCurrentVersion().versionId).isEqualTo(rejectedVersion.versionId + 1)
+      assertThat(amendedOrder.status).isEqualTo(OrderStatus.IN_PROGRESS)
+      assertThat(amendedOrder.type).isEqualTo(RequestType.AMEND_ORIGINAL_REQUEST)
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.REJECTED)
+      assertSingleStatusUpdate(amendedOrder, ProcessingStatus.VERSION_CREATED)
+      assertThat(rejectedVersion.status).isEqualTo(OrderStatus.REJECTED)
+      assertThat(rejectedVersion.type).isEqualTo(RequestType.REQUEST)
+      verify(fmsService, never()).getCaseState(source)
+      verify(repo).save(source)
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+      value = CaseState::class,
+      names = ["CANCELLED", "CLOSED", "RESOLVED", "AWAITING_VALIDATION"],
+      mode = EnumSource.Mode.EXCLUDE,
+    )
+    fun `submitted orders require a terminal FMS outcome before amendment`(caseState: CaseState) {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(caseState)
+      assertThatThrownBy { service.amendOrder(source.id, authentication) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode")
+        .isEqualTo("ORDER_CASE_STILL_PROCESSING")
+      assertThat(source.versions).hasSize(1)
+      verify(repo, never()).save(any<Order>())
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CaseState::class, names = ["NEW", "OPEN"])
+    fun `blocks cloning while FMS is processing`(caseState: CaseState) {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(caseState)
+
+      assertThatThrownBy { service.createVersion(source.id, authentication, RequestType.VARIATION) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode")
+        .isEqualTo("ORDER_CASE_STILL_PROCESSING")
+      verify(repo, never()).save(any<Order>())
+    }
+
+    @Test
+    fun `allows variation creation for an accepted FMS case`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(CaseState.AWAITING_VALIDATION)
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      val result = service.amendOrder(source.id, authentication)
+      val variation = result.order
+
+      assertThat(variation.getCurrentVersion().type).isEqualTo(RequestType.VARIATION)
+      assertThat(variation.getCurrentVersion().status).isEqualTo(OrderStatus.IN_PROGRESS)
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.ACCEPTED)
+      verify(repo).save(source)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CaseState::class, names = ["CANCELLED", "CLOSED", "RESOLVED"])
+    fun `blocks variation cloning for rejected cases so callers must use rejected-order operation`(
+      caseState: CaseState,
+    ) {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(caseState)
+
+      assertThatThrownBy { service.createVersion(source.id, authentication, RequestType.VARIATION) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode")
+        .isEqualTo("ORDER_CASE_REJECTED")
+      verify(repo, never()).save(any<Order>())
+    }
+
+    @Test
+    fun `selects a rejected amendment for an internally rejected order`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.REJECTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      val result = service.amendOrder(source.id, authentication)
+
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.REJECTED)
+      assertThat(result.order.type).isEqualTo(RequestType.AMEND_ORIGINAL_REQUEST)
+      verify(fmsService, never()).getCaseState(source)
+      verify(repo).save(source)
+    }
+
+    @Test
+    fun `the separate service-request operation still refuses rejected orders`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.REJECTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+
+      assertThatThrownBy { service.createVersion(source.id, authentication, RequestType.VARIATION) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode")
+        .isEqualTo("ORDER_CASE_REJECTED")
+
+      verify(fmsService, never()).getCaseState(source)
+      verify(repo, never()).save(any<Order>())
+    }
+
+    @Test
+    fun `allows rejected-order replacement when no FMS case state was previously stored`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.REJECTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      val replacement = service.amendOrder(source.id, authentication).order
+
+      assertThat(replacement.getCurrentVersion().status).isEqualTo(OrderStatus.IN_PROGRESS)
+      verify(fmsService, never()).getCaseState(source)
+      verify(repo).save(source)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CaseState::class, names = ["OPEN", "CANCELLED"])
+    fun `does not create another replacement when the order already has an in-progress version`(caseState: CaseState) {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.REJECTED, username = "mockUser")
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(fmsService.getCaseState(source)).thenReturn(caseState)
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+
+      service.amendOrder(source.id, authentication)
+
+      assertThatThrownBy { service.amendOrder(source.id, authentication) }
+        .isInstanceOf(OrderChangeException::class.java)
+        .extracting("errorCode")
+        .isEqualTo("ORDER_VERSION_NOT_AVAILABLE")
+      verify(repo, times(1)).save(any<Order>())
+    }
+  }
+
+  @Nested
+  @DisplayName("Amendment eligibility")
+  inner class AmendmentEligibility {
+    @ParameterizedTest
+    @EnumSource(OrderStatus::class)
+    fun `only submitted orders query FMS`(status: OrderStatus) {
+      val source = TestUtilities.createReadyToSubmitOrder(status = status, username = "mockUser")
+      whenever(fmsService.getCaseState(source)).thenReturn(CaseState.UNKNOWN)
+
+      assertThat(service.canAmend(source)).isEqualTo(status == OrderStatus.REJECTED)
+
+      if (status == OrderStatus.SUBMITTED) {
+        verify(fmsService).getCaseState(source)
+      } else {
+        verify(fmsService, never()).getCaseState(source)
+      }
+      assertThat(statusUpdates).isEmpty()
+      verify(repo, never()).save(source)
+    }
+
+    @ParameterizedTest
+    @MethodSource(
+      "uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderServiceTest#amendmentEligibilityScenarios",
+    )
+    fun `submitted eligibility records only completed outcomes once without changing audit fields`(
+      sourceType: RequestType,
+      state: CaseState,
+    ) {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = OrderStatus.SUBMITTED,
+        username = "mockUser",
+        requestType = sourceType,
+      )
+      val auditTime = source.lastUpdatedDateTime
+      val auditUser = source.lastUpdatedBy
+      whenever(fmsService.getCaseState(source)).thenReturn(state)
+      val expected = if (sourceType in RequestType.VARIATION_TYPES) {
+        when (state) {
+          CaseState.OPEN, CaseState.AWAITING_VALIDATION, CaseState.RESOLVED -> ProcessingStatus.ACCEPTED
+          CaseState.CANCELLED -> ProcessingStatus.REJECTED
+          else -> null
+        }
+      } else {
+        when (state) {
+          CaseState.AWAITING_VALIDATION -> ProcessingStatus.ACCEPTED
+          CaseState.CLOSED, CaseState.CANCELLED, CaseState.RESOLVED -> ProcessingStatus.REJECTED
+          else -> null
+        }
+      }
+      val before = ZonedDateTime.now()
+
+      repeat(2) { assertThat(service.canAmend(source)).isEqualTo(expected != null) }
+
+      assertThat(source.status).isEqualTo(OrderStatus.SUBMITTED)
+      assertThat(source.lastUpdatedDateTime).isEqualTo(auditTime)
+      assertThat(source.lastUpdatedBy).isEqualTo(auditUser)
+      if (expected == null) {
+        assertThat(statusUpdates).isEmpty()
+        verify(statusUpdateRepo, never()).save(any<StatusUpdate>())
+      } else {
+        val update = statusUpdates.single()
+        assertThat(update.status).isEqualTo(expected)
+        assertThat(update.orderId).isEqualTo(source.id)
+        assertThat(update.orderVersionId).isEqualTo(source.versionId)
+        assertThat(update.orderVersionType).isEqualTo(source.type)
+        assertThat(update.statusUpdatedBy).isEqualTo("The Electronic Monitoring Service (EMS)")
+        assertThat(update.datetimeOfStatusChange).isBetween(before, ZonedDateTime.now())
+        assertThat(update.statusUpdateReasons).isEmpty()
+        verify(statusUpdateRepo).save(update)
+      }
+      verify(repo, never()).save(source)
+    }
+
+    @Test
+    fun `an outcome on an older version does not suppress the current version outcome`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")
+      val original = source.getCurrentVersion()
+      statusUpdates.add(
+        StatusUpdate(
+          orderId = source.id,
+          orderVersionId = original.id,
+          orderVersionType = original.type,
+          status = ProcessingStatus.ACCEPTED,
+          datetimeOfStatusChange = ZonedDateTime.now().minusDays(1),
+        ),
+      )
+      source.versions.add(
+        original.copy(id = UUID.randomUUID(), versionId = original.versionId + 1, type = RequestType.VARIATION),
+      )
+
+      repeat(2) { assertThat(service.canAmend(source)).isTrue() }
+
+      assertThat(statusUpdates.map { it.orderVersionId }).containsExactly(original.id, source.versionId)
+      assertThat(statusUpdates.map { it.status }).containsOnly(ProcessingStatus.ACCEPTED)
+      verify(statusUpdateRepo).save(any<StatusUpdate>())
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+      value = RequestType::class,
+      names = [
+        "REQUEST", "AMEND_ORIGINAL_REQUEST", "VARIATION", "REINSTALL_DEVICE",
+        "REVOCATION", "END_MONITORING", "REINSTALL_AT_DIFFERENT_ADDRESS",
+      ],
+    )
+    fun `rejected family determines copied type`(sourceType: RequestType) {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = OrderStatus.SUBMITTED,
+        username = "mockUser",
+        requestType = sourceType,
+      )
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(source)).thenReturn(source)
+      whenever(fmsService.getCaseState(source)).thenReturn(CaseState.CANCELLED)
+      val original = source.getCurrentVersion()
+
+      val result = service.amendOrder(source.id, authentication)
+
+      assertThat(result.order.type).isEqualTo(
+        if (sourceType in RequestType.VARIATION_TYPES) RequestType.VARIATION else RequestType.AMEND_ORIGINAL_REQUEST,
+      )
+      assertThat(statusUpdates.filter { it.orderVersionId == original.id }.map { it.status })
+        .containsExactly(ProcessingStatus.REJECTED)
+      assertSingleStatusUpdate(result.order, ProcessingStatus.VERSION_CREATED)
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.REJECTED)
+      verify(fmsService, never()).getLatestOrderVersion(source)
+    }
+
+    @Test
+    fun `legacy rejected request types recover their original family`() {
+      val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.REJECTED, username = "mockUser")
+      val original = source.getCurrentVersion()
+      source.versions.add(
+        original.copy(
+          id = UUID.randomUUID(),
+          versionId = original.versionId + 1,
+          type = RequestType.REJECTED,
+        ),
+      )
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(source)).thenReturn(source)
+
+      val result = service.amendOrder(source.id, authentication)
+
+      assertThat(result.order.type).isEqualTo(RequestType.AMEND_ORIGINAL_REQUEST)
     }
   }
 
@@ -1858,10 +2444,17 @@ class OrderServiceTest {
 
   companion object {
     @JvmStatic
-    fun variationTypes() = RequestType.VARIATION_TYPES
+    fun licenceReconfirmationScenarios() = listOf(Cohort.PROBATION, Cohort.PRISON).flatMap { cohort ->
+      RequestType.VARIATION_TYPES.map { Arguments.of(cohort, it) }
+    }
 
     @JvmStatic
-    fun nonProbationCohorts() = Cohort.entries.filter { it != Cohort.PROBATION }
+    fun cohortsRetainingLicence() = Cohort.entries.filter { it !in setOf(Cohort.PROBATION, Cohort.PRISON) }
+
+    @JvmStatic
+    fun amendmentEligibilityScenarios() = listOf(RequestType.REQUEST, RequestType.VARIATION).flatMap { type ->
+      CaseState.entries.map { Arguments.of(type, it) }
+    }
 
     @JvmStatic
     fun tagScenarios() = listOf(
@@ -1873,10 +2466,9 @@ class OrderServiceTest {
 
     @JvmStatic
     fun orderStatusesForCreateVersion() = listOf(
-      Arguments.of(OrderStatus.IN_PROGRESS, true),
+      Arguments.of(OrderStatus.IN_PROGRESS, false),
       Arguments.of(OrderStatus.ERROR, true),
       Arguments.of(OrderStatus.SUBMITTED, false),
-      Arguments.of(OrderStatus.REJECTED, false),
     )
   }
 }

@@ -11,6 +11,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.co
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.CreateSercoEntityException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FmsOrderSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
@@ -18,6 +19,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.strategy.FmsDummySubmissionStrategy
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.strategy.FmsOrderSubmissionStrategy
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.strategy.FmsSubmissionStrategy
@@ -38,6 +40,7 @@ class FmsService(
   private val featureFlags: FeatureFlags,
   val eventService: EventService,
   val fmsOrderDetailsRepository: FmsOrderDetailsRepository,
+  private val statusUpdateRepo: StatusUpdateRepository,
 ) {
 
   private val orderSubmissionStrategy = FmsOrderSubmissionStrategy(
@@ -54,6 +57,7 @@ class FmsService(
     featureFlags,
     repo,
     fmsOrderDetailsRepository,
+    statusUpdateRepo,
   )
 
   fun getLatestOrderVersion(order: Order): OrderVersion? {
@@ -62,8 +66,35 @@ class FmsService(
       if (!caseId.isNullOrBlank()) {
         try {
           val lastFmsDetail = fmsClient.getLatestOrderDetails(caseId)
+          var monitoringOrder = lastFmsDetail.monitoringOrder
 
-          val result = lastFmsDetail.toOrderVersion(
+          val linkedDualTagCase = lastFmsDetail.linkedDualTagCase
+          if (linkedDualTagCase.isNotBlank()) {
+            try {
+              val linkedMonitoringOrder = fmsClient.getLatestOrderDetails(linkedDualTagCase).monitoringOrder
+              val linkedAlcohol = linkedMonitoringOrder.enforceableCondition.orEmpty().firstOrNull { it.isAlcohol() }
+              if (linkedAlcohol != null) {
+                monitoringOrder = monitoringOrder.copy(
+                  enforceableCondition = (
+                    monitoringOrder.enforceableCondition.orEmpty().filterNot { it.isAlcohol() } + linkedAlcohol
+                    ).toMutableList(),
+                  abstinence = linkedMonitoringOrder.abstinence,
+                )
+              }
+            } catch (ex: CreateSercoEntityException) {
+              eventService.recordEvent(
+                "Failed to retrieve linked dual tag order from FMS: $linkedDualTagCase",
+                mapOf(
+                  "error" to (ex.message ?: ""),
+                  "caseId" to caseId,
+                  "linkedDualTagCase" to linkedDualTagCase,
+                ),
+              )
+              return null
+            }
+          }
+
+          val result = lastFmsDetail.copy(monitoringOrder = monitoringOrder).toOrderVersion(
             order.id,
             order.username,
             OrderStatus.IN_PROGRESS,
@@ -74,7 +105,7 @@ class FmsService(
           val orderDetails = FmsOrderDetails(
             caseId = lastFmsDetail.caseId,
             deviceWearerAsJson = objectMapper.writeValueAsString(lastFmsDetail.deviceWearer),
-            monitoringOrderAsJson = objectMapper.writeValueAsString(lastFmsDetail.monitoringOrder),
+            monitoringOrderAsJson = objectMapper.writeValueAsString(monitoringOrder),
           )
 
           fmsOrderDetailsRepository.save(orderDetails)
@@ -92,6 +123,18 @@ class FmsService(
       }
     }
     return null
+  }
+
+  fun getCaseState(order: Order): CaseState {
+    val latestVersion = order.versions.maxByOrNull { it.versionId } ?: return CaseState.UNKNOWN
+    if (latestVersion.status != OrderStatus.SUBMITTED) return CaseState.UNKNOWN
+    val fmsResultId = latestVersion.fmsResultId ?: return CaseState.UNKNOWN
+
+    return runCatching {
+      val result = repo.findById(fmsResultId).orElse(null)
+      val caseId = result?.caseId
+      if (caseId.isNullOrBlank()) CaseState.UNKNOWN else fmsClient.getState(caseId)
+    }.getOrDefault(CaseState.UNKNOWN)
   }
 
   private fun getSubmissionStrategy(order: Order, orderSource: FmsOrderSource): FmsSubmissionStrategy {
