@@ -44,18 +44,40 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.PoliceAreasDDv6
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.ProbationDeliveryUnitsDDv6
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ddv6.YouthCustodyServiceRegionDDv6
+import java.time.LocalDate
 import java.util.UUID
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Offence as OffenceEntity
 
 private val log = LoggerFactory.getLogger(MonitoringOrder::class.java)
 
+internal fun MonitoringOrder.getCurfewEnforceableCondition(): EnforceableCondition? {
+  if (curfewStart.isNullOrBlank()) return null
+  return enforceableCondition.orEmpty().singleOrNull { it.isCurfew() }
+}
+
+internal fun MonitoringOrder.withImportedCurfewDates(): MonitoringOrder {
+  val curfew = getCurfewEnforceableCondition() ?: return this
+  fun importedDate(date: String?, fallback: String?): String? = date?.takeIf { it.isNotBlank() }
+    ?.let { FmsDates.getBritishDateAndTime(FmsDates.parseDateOrDateTime(it)) } ?: fallback
+
+  return copy(
+    curfewStart = importedDate(curfew.startDate, curfewStart),
+    curfewEnd = importedDate(curfew.endDate, curfewEnd),
+  )
+}
+
 fun MonitoringOrder.toCurfewConditions(versionId: UUID): CurfewConditions? {
   if (curfewStart.isNullOrBlank()) return null
 
+  // Schedule boundaries can include the final overnight curfew beyond the enforceable period.
+  val curfew = getCurfewEnforceableCondition()
+  val startDate = curfew?.startDate?.takeIf { it.isNotBlank() } ?: curfewStart
+  val endDate = curfew?.endDate?.takeIf { it.isNotBlank() } ?: curfewEnd
+
   return CurfewConditions(
     versionId = versionId,
-    startDate = FmsDates.parseDateOrDateTime(curfewStart ?: ""),
-    endDate = FmsDates.parseDateOrDateTimeOrNull(curfewEnd ?: ""),
+    startDate = FmsDates.parseDateOrDateTime(startDate ?: ""),
+    endDate = FmsDates.parseDateOrDateTimeOrNull(endDate ?: ""),
     curfewAdditionalDetails = curfewDescription,
   )
 }
@@ -71,8 +93,11 @@ fun MonitoringOrder.toCurfewReleaseDateConditions(versionId: UUID): CurfewReleas
   )
 }
 
-fun MonitoringOrder.toCurfewTimeTable(versionId: UUID): List<CurfewTimeTable> = curfewDuration.orEmpty().flatMap {
-  it.toCurfewTimeTable(versionId)
+fun MonitoringOrder.toCurfewTimeTable(
+  versionId: UUID,
+  today: LocalDate = LocalDate.now(FmsDates.londonTimeZone),
+): List<CurfewTimeTable> = curfewDuration.orEmpty().flatMap {
+  it.toCurfewTimeTable(versionId, today)
 }
 
 fun MonitoringOrder.toTrailMonitoringConditions(versionId: UUID): TrailMonitoringConditions? {

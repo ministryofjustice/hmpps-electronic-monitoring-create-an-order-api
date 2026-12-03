@@ -24,6 +24,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.MonitoringOrder
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.compareTo
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.withImportedCurfewDates
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import java.util.*
@@ -257,7 +258,7 @@ class FmsVariationSubmissionStrategy(
       deviceWearerJson,
       DeviceWearer::class.java,
     )
-    val lastMonitoringOrder = requireNotNull(previousMonitoringOrder)
+    val lastMonitoringOrder = requireNotNull(previousMonitoringOrder).withImportedCurfewDates()
 
     val deviceWearerChanges = currentDeviceWearer.compareTo(lastDeviceWearer)
     val monitoringOrderChanges = monitoringOrder.compareTo(lastMonitoringOrder)

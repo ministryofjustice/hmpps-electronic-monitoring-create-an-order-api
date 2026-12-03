@@ -7,6 +7,7 @@ import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.core.io.ClassPathResource
 import org.springframework.test.context.ActiveProfiles
 import tools.jackson.databind.MapperFeature
 import tools.jackson.databind.ObjectMapper
@@ -23,6 +24,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.CurfewSchedule
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.DeviceWearer
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsAttachmentResponse
@@ -33,10 +35,12 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsOrderDetails
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsResponse
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsResult
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsRetrieveDWandMOResponse
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.MonitoringOrder
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.OffenceData
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.Schedule
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.Zone
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.fromOrder
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.toEnforcementZoneConditions
@@ -400,6 +404,135 @@ class FmsVariationSubmissionStrategyTest {
     assertThat(result.monitoringOrderResult.payload).contains("CEMO determined changes:")
     assertThat(result.monitoringOrderResult.payload).contains("Device wearer's name has changed")
     verify(fmsOrderDetailsRepository).findById("1")
+  }
+
+  @Test
+  fun `Should ignore historic curfew blocks without sending repeat until back to FMS`() {
+    val submissionId = UUID.randomUUID()
+    val order = TestUtilities.createReadyToSubmitOrder(
+      mockOrderId,
+      mockOrderVersionId,
+      requestType = RequestType.REQUEST,
+      status = OrderStatus.SUBMITTED,
+      fmsResultId = submissionId,
+    )
+    val deviceWearer = DeviceWearer.fromOrder(order, mockFeatureFlags, FmsOrderSource.CEMO)
+    val monitoringOrder = MonitoringOrder.fromOrder(order, "1", mockFeatureFlags, FmsOrderSource.CEMO)
+    monitoringOrder.curfewDuration?.add(
+      CurfewSchedule(
+        location = "primary",
+        schedule = mutableListOf(Schedule("Mo", "01:00:00", "22:00:00")),
+        repeatUntil = "2000-01-01",
+      ),
+    )
+    whenever(repo.getReferenceById(submissionId)).thenReturn(
+      FmsSubmissionResult(
+        id = submissionId,
+        orderId = mockOrderId,
+        strategy = FmsSubmissionStrategyKind.ORDER,
+        orderSource = FmsOrderSource.CEMO,
+        deviceWearerResult = FmsDeviceWearerSubmissionResult(deviceWearerId = "1"),
+      ),
+    )
+    whenever(fmsOrderDetailsRepository.findById("1")).thenReturn(
+      Optional.of(
+        FmsOrderDetails(
+          "1",
+          deviceWearerAsJson = objectMapper.writeValueAsString(deviceWearer),
+          monitoringOrderAsJson = objectMapper.writeValueAsString(monitoringOrder),
+        ),
+      ),
+    )
+    val variation = TestUtilities.createReadyToSubmitOrder(
+      mockOrderId,
+      UUID.randomUUID(),
+      requestType = RequestType.VARIATION,
+      versionNumber = 1,
+    )
+    variation.additionalDocuments.clear()
+    variation.enforcementZoneConditions.clear()
+    order.versions.add(variation.getCurrentVersion())
+
+    val result = strategy.submitOrder(order, FmsOrderSource.CEMO)
+
+    assertThat(result.success).isTrue()
+    assertThat(result.monitoringOrderResult.payload)
+      .doesNotContain("Curfew timetable", "repeat_until", "\"days\"", "01:00:00")
+    val submitted = objectMapper.readValue(result.monitoringOrderResult.payload, MonitoringOrder::class.java)
+    assertThat(submitted.curfewDuration.orEmpty().flatMap { it.schedule.orEmpty() }).isNotEmpty()
+  }
+
+  @Test
+  fun `Should use imported curfew condition dates without extending the order on submission`() {
+    val originalResultId = UUID.randomUUID()
+    val order = TestUtilities.createReadyToSubmitOrder(
+      mockOrderId,
+      mockOrderVersionId,
+      requestType = RequestType.REQUEST,
+      status = OrderStatus.SUBMITTED,
+      fmsResultId = originalResultId,
+    )
+    whenever(repo.getReferenceById(originalResultId)).thenReturn(
+      submissionResult(originalResultId, order, FmsSubmissionStrategyKind.ORDER, "CURFEW_DATES_CASE"),
+    )
+    val response = ClassPathResource("json/up3/retrieveDWandMO_curfew_condition_dates.json")
+      .inputStream.bufferedReader().use { it.readText() }
+    val retrieved = requireNotNull(
+      objectMapper.readValue(response, FmsRetrieveDWandMOResponse::class.java).result.single().payload,
+    )
+    whenever(fmsOrderDetailsRepository.findById(retrieved.caseId)).thenReturn(
+      Optional.of(
+        FmsOrderDetails(
+          caseId = retrieved.caseId,
+          deviceWearerAsJson = objectMapper.writeValueAsString(retrieved.deviceWearer),
+          monitoringOrderAsJson = objectMapper.writeValueAsString(retrieved.monitoringOrder),
+        ),
+      ),
+    )
+    val importedVersion = retrieved.toOrderVersion(
+      orderId = order.id,
+      username = order.username,
+      status = OrderStatus.IN_PROGRESS,
+      type = RequestType.VARIATION,
+      dataDictionaryVersion = DataDictionaryVersion.DDV7,
+    ).copy(versionId = 1)
+    order.versions.add(importedVersion)
+    order.recalculateMonitoringStartEndDate()
+
+    assertThat(order.getMonitoringEndDate()?.toInstant().toString()).isEqualTo("2027-05-30T22:59:00Z")
+    val result = strategy.submitOrder(order, FmsOrderSource.CEMO)
+    assertThat(result.success)
+      .withFailMessage(
+        "Submission failed: %s / %s",
+        result.deviceWearerResult.error,
+        result.monitoringOrderResult.error,
+      )
+      .isTrue()
+    val submitted = objectMapper.readValue(result.monitoringOrderResult.payload, MonitoringOrder::class.java)
+    assertThat(submitted.orderEnd).isEqualTo("2027-05-30 22:59:00")
+    assertThat(submitted.serviceEndDate).isEqualTo("2027-05-30")
+    assertThat(submitted.curfewStart).isEqualTo("2026-11-30 00:00:00")
+    assertThat(submitted.curfewEnd).isEqualTo("2027-05-30 23:59:00")
+    assertThat(submitted.orderVariationDetails).doesNotContain(
+      "End date of the order has changed",
+      "Curfew start date has changed",
+      "Curfew end date has changed",
+    )
+    assertThat(submitted.curfewDuration.orEmpty().flatMap { it.schedule.orEmpty() })
+      .containsExactly(Schedule("Mo", "19:00:00", "07:00:00"))
+
+    requireNotNull(order.curfewConditions).endDate = FmsDates.parseDateTime("2027-06-01 23:59:00")
+    order.recalculateMonitoringStartEndDate()
+    val editedResult = strategy.submitOrder(order, FmsOrderSource.CEMO)
+    assertThat(editedResult.success).isTrue()
+    val edited = objectMapper.readValue(editedResult.monitoringOrderResult.payload, MonitoringOrder::class.java)
+    assertThat(edited.orderEnd).isEqualTo("2027-06-01 23:59:00")
+    assertThat(edited.serviceEndDate).isEqualTo("2027-06-01")
+    assertThat(edited.curfewEnd).isEqualTo("2027-06-01 23:59:00")
+    assertThat(edited.orderVariationDetails).contains(
+      "End date of the order has changed",
+      "Curfew end date has changed",
+    )
   }
 
   @Test
