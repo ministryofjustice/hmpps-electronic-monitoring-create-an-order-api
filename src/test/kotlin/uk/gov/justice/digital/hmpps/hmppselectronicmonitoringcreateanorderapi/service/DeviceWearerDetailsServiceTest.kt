@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNull
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullAndEmptySource
@@ -529,6 +530,31 @@ class DeviceWearerDetailsServiceTest {
 
       verifyNoInteractions(monitoringConditionsService)
       verify(mockOrderRepo).save(mockOrder)
+    }
+
+    @Test
+    fun `imports licence conditions and updates the cvlLicenceApproval`() {
+      mockOrder.interestedParties!!.notifyingOrganisation = NotifyingOrganisationDDv5.PROBATION.name
+      whenever(featureFlags.cvlIntegrationEnabled).thenReturn(true)
+      whenever(cvlApi.getLicenceByCrn("X12345")).thenReturn(summary)
+      whenever(cvlApi.getLicenceConditions("99")).thenReturn(licence)
+
+      service.storeDetails("X12345", mockOrderId, mockUsername)
+
+      verify(cvlApi, never()).getLicenceByPrisonNumber(any())
+      verify(monitoringConditionsService).applyImportedConditions(eq(mockOrder), any())
+      assertThat(mockOrder.cvlLicenceApproval).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0))
+    }
+
+    @Test
+    fun `Does not import licence conditions and cvlLicenceApproval remains null`() {
+      mockOrder.interestedParties!!.notifyingOrganisation = NotifyingOrganisationDDv5.PROBATION.name
+      whenever(featureFlags.cvlIntegrationEnabled).thenReturn(true)
+      whenever(cvlApi.getLicenceByCrn("X12345")).thenReturn(null)
+
+      assertNull(mockOrder.cvlLicenceApproval)
+      service.storeDetails("X12345", mockOrderId, mockUsername)
+      assertNull(mockOrder.cvlLicenceApproval)
     }
   }
 }
