@@ -147,6 +147,7 @@
           "text": "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
           "category": "Freedom of movement",
           "categoryShort": null,
+          "startDate": "2026-12-01",
           "requiresUserInput": true
         },
         {
