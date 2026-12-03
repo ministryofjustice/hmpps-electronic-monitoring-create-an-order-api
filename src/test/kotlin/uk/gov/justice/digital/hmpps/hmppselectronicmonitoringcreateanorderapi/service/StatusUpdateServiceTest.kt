@@ -13,7 +13,9 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.OrderRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
 import java.time.ZonedDateTime
+import java.util.Optional
 import java.util.UUID
 
 class StatusUpdateServiceTest {
@@ -44,7 +46,9 @@ class StatusUpdateServiceTest {
         StatusUpdateReason(statusUpdateId = newerId, section = "Section A", details = "details"),
       ),
     )
-    whenever(orderRepo.existsById(orderId)).thenReturn(true)
+    val order = TestUtilities.createReadyToSubmitOrder(orderId, older.orderVersionId)
+    order.versions.add(TestUtilities.createReadyToSubmitOrder(orderId, newer.orderVersionId).getCurrentVersion())
+    whenever(orderRepo.findById(orderId)).thenReturn(Optional.of(order))
     whenever(statusUpdateRepo.findAllByOrderId(orderId)).thenReturn(listOf(older, newer))
 
     val result = service.getStatusUpdates(orderId)
@@ -54,9 +58,36 @@ class StatusUpdateServiceTest {
   }
 
   @Test
+  fun `does not return status updates for a deleted draft version`() {
+    val orderId = UUID.randomUUID()
+    val versionId = UUID.randomUUID()
+    val order = TestUtilities.createReadyToSubmitOrder(orderId, versionId)
+    val existing = StatusUpdate(
+      orderId = orderId,
+      orderVersionId = versionId,
+      orderVersionType = RequestType.REQUEST,
+      status = ProcessingStatus.SUBMITTED,
+      datetimeOfStatusChange = ZonedDateTime.now(),
+    )
+    val deleted = StatusUpdate(
+      orderId = orderId,
+      orderVersionId = UUID.randomUUID(),
+      orderVersionType = RequestType.VARIATION,
+      status = ProcessingStatus.VERSION_CREATED,
+      datetimeOfStatusChange = ZonedDateTime.now(),
+    )
+    whenever(orderRepo.findById(orderId)).thenReturn(Optional.of(order))
+    whenever(statusUpdateRepo.findAllByOrderId(orderId)).thenReturn(listOf(existing, deleted))
+
+    val result = service.getStatusUpdates(orderId)
+
+    assertThat(result.map { it.orderVersionId }).containsExactly(versionId)
+  }
+
+  @Test
   fun `throws when the order does not exist`() {
     val orderId = UUID.randomUUID()
-    whenever(orderRepo.existsById(orderId)).thenReturn(false)
+    whenever(orderRepo.findById(orderId)).thenReturn(Optional.empty())
 
     assertThatThrownBy { service.getStatusUpdates(orderId) }.isInstanceOf(EntityNotFoundException::class.java)
     verifyNoInteractions(statusUpdateRepo)

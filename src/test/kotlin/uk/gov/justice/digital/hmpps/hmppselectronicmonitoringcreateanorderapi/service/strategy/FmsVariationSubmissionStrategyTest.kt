@@ -537,10 +537,22 @@ class FmsVariationSubmissionStrategyTest {
     assertThat(edited.orderEnd).isEqualTo("2027-06-01 23:59:00")
     assertThat(edited.serviceEndDate).isEqualTo("2027-06-01")
     assertThat(edited.curfewEnd).isEqualTo("2027-06-01 23:59:00")
+    assertThat(edited.enforceableCondition?.single { it.condition == "Curfew with EM" }?.endDate)
+      .isEqualTo("2027-06-01 23:59:00")
     assertThat(edited.orderVariationDetails).contains(
       "End date of the order has changed",
       "Curfew end date has changed",
     )
+
+    requireNotNull(order.curfewConditions).startDate = FmsDates.parseDateTime("2026-12-01 19:00:00")
+    val startEditedResult = strategy.submitOrder(order, FmsOrderSource.CEMO)
+    assertThat(startEditedResult.success).isTrue()
+    val startEdited = objectMapper.readValue(
+      startEditedResult.monitoringOrderResult.payload,
+      MonitoringOrder::class.java,
+    )
+    assertThat(startEdited.enforceableCondition?.single { it.condition == "Curfew with EM" }?.startDate)
+      .isEqualTo(startEdited.curfewStart)
   }
 
   @Test

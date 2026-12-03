@@ -15,11 +15,13 @@ class StatusUpdateService(
 ) {
   @Transactional(readOnly = true)
   fun getStatusUpdates(orderId: UUID): List<StatusUpdateDto> {
-    if (!orderRepo.existsById(orderId)) {
-      throw EntityNotFoundException("Order with id $orderId does not exist")
+    val order = orderRepo.findById(orderId).orElseThrow {
+      EntityNotFoundException("Order with id $orderId does not exist")
     }
+    val versionIds = order.versions.map { it.id }.toSet()
 
     return statusUpdateRepo.findAllByOrderId(orderId)
+      .filter { it.orderVersionId in versionIds }
       .sortedByDescending { it.datetimeOfStatusChange }
       .map { StatusUpdateDto.from(it) }
   }

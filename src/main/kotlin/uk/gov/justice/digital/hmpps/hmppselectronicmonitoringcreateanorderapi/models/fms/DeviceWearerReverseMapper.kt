@@ -25,6 +25,7 @@ fun DeviceWearer.toDeviceWearer(versionId: UUID): CemoDeviceWearer {
   val parsedDob = dateOfBirth?.takeIf { it.isNotBlank() }
     ?.let { LocalDate.parse(it, FmsDates.dateFormatter).atStartOfDay(FmsDates.londonTimeZone) }
 
+  // NI number, religion, ethnicity and nationality are not imported and may be sent empty on variations.
   return CemoDeviceWearer(
     versionId = versionId,
     firstName = firstName,

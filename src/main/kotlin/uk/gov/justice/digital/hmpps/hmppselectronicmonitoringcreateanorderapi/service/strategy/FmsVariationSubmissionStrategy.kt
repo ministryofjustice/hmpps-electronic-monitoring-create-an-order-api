@@ -341,8 +341,16 @@ class FmsVariationSubmissionStrategy(
     current.enforceableCondition = current.enforceableCondition.orEmpty().map { condition ->
       if (condition.condition == conditionName) {
         condition.copy(
-          startDate = previousCurfewCondition.startDate,
-          endDate = previousCurfewCondition.endDate,
+          startDate = if (!current.curfewStart.isNullOrBlank() && current.curfewStart == previous.curfewStart) {
+            previousCurfewCondition.startDate
+          } else {
+            condition.startDate
+          },
+          endDate = if (!current.curfewEnd.isNullOrBlank() && current.curfewEnd == previous.curfewEnd) {
+            previousCurfewCondition.endDate
+          } else {
+            condition.endDate
+          },
         )
       } else {
         condition

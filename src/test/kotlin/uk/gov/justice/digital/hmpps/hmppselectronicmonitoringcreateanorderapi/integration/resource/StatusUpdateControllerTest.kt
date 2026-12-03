@@ -21,8 +21,16 @@ class StatusUpdateControllerTest : IntegrationTestBase() {
   fun `Should return status updates for the order only, newest first`() {
     val order = createOrder()
     val otherOrder = createOrder()
-    statusUpdateRepo.save(statusUpdate(order.id, ProcessingStatus.SUBMITTED, ZonedDateTime.now().plusMinutes(1)))
-    statusUpdateRepo.save(statusUpdate(otherOrder.id, ProcessingStatus.REJECTED, ZonedDateTime.now()))
+    statusUpdateRepo.save(
+      statusUpdate(order.id, order.versionId, ProcessingStatus.SUBMITTED, ZonedDateTime.now().plusMinutes(1)),
+    )
+    statusUpdateRepo.save(
+      statusUpdate(otherOrder.id, otherOrder.versionId, ProcessingStatus.REJECTED, ZonedDateTime.now()),
+    )
+    val deletedVersionId = UUID.randomUUID()
+    statusUpdateRepo.save(
+      statusUpdate(order.id, deletedVersionId, ProcessingStatus.VERSION_CREATED, ZonedDateTime.now()),
+    )
 
     val result = webTestClient.get()
       .uri("/api/orders/${order.id}/status-updates")
@@ -34,6 +42,7 @@ class StatusUpdateControllerTest : IntegrationTestBase() {
 
     assertThat(result).allMatch { it.orderId == order.id }
     assertThat(result.map { it.status }).doesNotContain(ProcessingStatus.REJECTED)
+    assertThat(result.map { it.orderVersionId }).doesNotContain(deletedVersionId)
     assertThat(result.first().status).isEqualTo(ProcessingStatus.SUBMITTED)
   }
 
@@ -55,9 +64,9 @@ class StatusUpdateControllerTest : IntegrationTestBase() {
       .expectStatus().isForbidden
   }
 
-  private fun statusUpdate(orderId: UUID, status: ProcessingStatus, at: ZonedDateTime) = StatusUpdate(
+  private fun statusUpdate(orderId: UUID, versionId: UUID, status: ProcessingStatus, at: ZonedDateTime) = StatusUpdate(
     orderId = orderId,
-    orderVersionId = UUID.randomUUID(),
+    orderVersionId = versionId,
     orderVersionType = RequestType.REQUEST,
     status = status,
     datetimeOfStatusChange = at,
