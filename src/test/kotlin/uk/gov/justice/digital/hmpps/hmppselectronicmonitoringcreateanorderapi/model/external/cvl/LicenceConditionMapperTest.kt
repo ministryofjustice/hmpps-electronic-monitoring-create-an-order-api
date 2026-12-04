@@ -34,12 +34,17 @@ class LicenceConditionMapperTest {
     assertThat(monitoringConditions).hasSize(1)
     val monitoringCondition = monitoringConditions.single()
 
-    assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
     assertThat(
-      monitoringCondition.curfewDescription.toString() ==
-        "You must stay at 123 Test Street, Test, T1234TT between 5pm and midnight every day until your electronic tag is installed unless otherwise authorised by your supervising officer.",
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.curfewDescription,
+    ).isEqualTo(
+      "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
     )
   }
 
@@ -52,9 +57,13 @@ class LicenceConditionMapperTest {
     assertThat(monitoringConditions).hasSize(1)
     val monitoringCondition = monitoringConditions.single()
 
-    assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == LocalDate.parse("2027-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2027-12-01").atStartOfDay(ZoneId.of("Europe/London")))
   }
 
   @Test
@@ -71,22 +80,27 @@ class LicenceConditionMapperTest {
       AlcoholMonitoringType.ALCOHOL_LEVEL,
       AlcoholMonitoringType.ALCOHOL_ABSTINENCE,
     )
-    assertThat(byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).id.toString() == versionId.toString())
     assertThat(
-      byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).startDate ==
-        LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).versionId.toString(),
+    ).isEqualTo(versionId.toString())
+    assertThat(byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).startDate).isEqualTo(
+      LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
     )
     assertThat(
       byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).endDate,
     ).isEqualTo(LocalDate.parse("2027-02-05").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).id.toString() == versionId.toString())
     assertThat(
-      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).startDate ==
-        LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).versionId.toString(),
+    ).isEqualTo(versionId.toString())
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).startDate,
+    ).isEqualTo(
+      LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
     )
     assertThat(
-      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).endDate ==
-        LocalDate.parse("2027-01-01").atStartOfDay(ZoneId.of("Europe/London")),
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).endDate,
+    ).isEqualTo(
+      LocalDate.parse("2027-01-01").atStartOfDay(ZoneId.of("Europe/London")),
     )
   }
 
@@ -100,17 +114,17 @@ class LicenceConditionMapperTest {
     val monitoringCondition = monitoringConditions.single { it.zoneType == EnforcementZoneType.RESTRICTION }
 
     assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.zoneType == EnforcementZoneType.EXCLUSION)
-    assertThat(
-      monitoringCondition.description ==
-        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    assertThat(monitoringCondition.startDate)
+      .isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.endDate)
+      .isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType == EnforcementZoneType.RESTRICTION).isTrue()
+    assertThat(monitoringCondition.description).isEqualTo(
+      "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
     )
-    assertThat(monitoringCondition.duration == "At all times (24/7).")
-    assertThat(
-      monitoringCondition.description ==
-        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+    assertThat(monitoringCondition.duration).isEqualTo("At all times (24/7).")
+    assertThat(monitoringCondition.description).isEqualTo(
+      "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
     )
   }
 
@@ -126,19 +140,21 @@ class LicenceConditionMapperTest {
     assertThat(monitoringConditions).hasSize(1)
     val monitoringCondition = monitoringConditions.single()
 
-    assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
-    assertThat(monitoringCondition.zoneType == EnforcementZoneType.EXCLUSION)
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
     assertThat(
-      monitoringCondition.description ==
-        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
-    )
-    assertThat(monitoringCondition.duration == "At all times (24/7).")
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
     assertThat(
-      monitoringCondition.description ==
-        "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
-    )
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType).isEqualTo(EnforcementZoneType.EXCLUSION)
+    assertThat(
+      monitoringCondition.description,
+    ).isEqualTo("Not to enter test without the prior approval of your supervising officer.")
+    assertThat(monitoringCondition.duration).isEqualTo("At all times (24/7).")
+    assertThat(
+      monitoringCondition.description,
+    ).isEqualTo("Not to enter test without the prior approval of your supervising officer.")
   }
 
   @Test

@@ -60,6 +60,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.ut
 import uk.gov.justice.hmpps.kotlin.common.ErrorResponse
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -1458,6 +1459,25 @@ class OrderControllerTest : IntegrationTestBase() {
         .responseBody!!
 
       assertThat(result.statusUpdates).isEmpty()
+    }
+
+    @Test
+    fun `It should return the cvl licence approval date when licences are imported`() {
+      val order = createSubmittedOrder()
+      order.cvlLicenceApproval = LocalDateTime.of(2026, 1, 1, 0, 0)
+      repo.save(order)
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody(OrderDto::class.java)
+        .returnResult()
+        .responseBody!!
+
+      assertThat(result.cvlLicenceApprovalDateTime).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0))
     }
   }
 

@@ -66,6 +66,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.OrderRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.projections.OrderVersionListInformation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -940,6 +941,17 @@ class OrderServiceTest {
       service.createVersion(order.id, authentication, RequestType.AMEND_ORIGINAL_REQUEST)
 
       assertThat(order.versions.last().isSentencingAct).isTrue()
+    }
+
+    @Test
+    fun `A new version inherits the CVL licence approval date`() {
+      val approval = LocalDateTime.of(2026, 1, 1, 0, 0)
+      order.cvlLicenceApproval = approval
+      whenever(authentication.name).thenReturn(order.username)
+
+      service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+      assertThat(order.versions.last().cvlLicenceApproval).isEqualTo(approval)
     }
 
     @Nested
