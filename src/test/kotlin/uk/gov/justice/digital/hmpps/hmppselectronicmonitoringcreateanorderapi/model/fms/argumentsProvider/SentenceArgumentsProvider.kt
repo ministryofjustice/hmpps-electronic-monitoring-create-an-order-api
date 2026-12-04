@@ -20,5 +20,8 @@ class SentenceArgumentsProvider : ArgumentsProvider {
     Arguments.of("STANDARD_DETERMINATE_SENTENCE", "Standard Determinate Sentence"),
     Arguments.of("DTO", "Detention & Training Order"),
     Arguments.of("SECTION_91", "HDC (Section 91)"),
+    Arguments.of("COMMUNITY_SDO", "COMMUNITY Supervision Default Order"),
+    Arguments.of("COMMUNITY_SUSPENDED_SENTENCE", "COMMUNITY Suspended Sentence"),
+    Arguments.of("COMMUNITY", "COMMUNITY"),
   )
 }
