@@ -1477,7 +1477,7 @@ class OrderControllerTest : IntegrationTestBase() {
         .returnResult()
         .responseBody!!
 
-      assertThat(result.cvlLicenceApproval).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0))
+      assertThat(result.cvlLicenceApprovalDateTime).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0))
     }
   }
 

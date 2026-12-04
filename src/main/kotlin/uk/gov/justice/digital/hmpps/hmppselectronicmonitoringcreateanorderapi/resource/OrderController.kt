@@ -237,7 +237,7 @@ class OrderController(@Autowired val orderService: OrderService) {
       ownerCohort = order.ownerCohort,
       isOwner = isOwner,
       isSentencingAct = order.isSentencingAct,
-      cvlLicenceApproval = order.cvlLicenceApproval,
+      cvlLicenceApprovalDateTime = order.cvlLicenceApproval,
     )
     dto.monitoringConditions?.startDate = order.getMonitoringStartDate()
     dto.monitoringConditions?.endDate = order.getMonitoringEndDate()
