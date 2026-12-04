@@ -114,12 +114,10 @@ class LicenceConditionMapperTest {
     val monitoringCondition = monitoringConditions.single { it.zoneType == EnforcementZoneType.RESTRICTION }
 
     assertThat(monitoringCondition.versionId.toString() == versionId.toString())
-    assertThat(
-      monitoringCondition.startDate == LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
-    ).isTrue()
-    assertThat(
-      monitoringCondition.endDate == LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")),
-    ).isTrue()
+    assertThat(monitoringCondition.startDate)
+      .isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.endDate)
+      .isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
     assertThat(monitoringCondition.zoneType == EnforcementZoneType.RESTRICTION).isTrue()
     assertThat(monitoringCondition.description).isEqualTo(
       "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
