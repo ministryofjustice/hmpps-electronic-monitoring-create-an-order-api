@@ -80,6 +80,38 @@ class ContactDetailsControllerTest : UpdateOrderIntegrationTestBase() {
   }
 
   @Test
+  fun `String false and null contact number clear a previously saved number`() {
+    val order = createOrder()
+
+    webTestClient.put()
+      .uri("/api/orders/${order.id}/contact-details")
+      .contentType(MediaType.APPLICATION_JSON)
+      .bodyValue("""{"phoneNumberAvailable":"true","contactNumber":"01234567890"}""")
+      .headers(setAuthorisation("AUTH_ADM"))
+      .exchange()
+      .expectStatus()
+      .isOk
+
+    val initialDetails = getOrder(order.id).contactDetails
+    Assertions.assertThat(initialDetails?.phoneNumberAvailable).isTrue()
+    Assertions.assertThat(initialDetails?.contactNumber).isEqualTo("01234567890")
+
+    webTestClient.put()
+      .uri("/api/orders/${order.id}/contact-details")
+      .contentType(MediaType.APPLICATION_JSON)
+      .bodyValue("""{"phoneNumberAvailable":"false","contactNumber":null}""")
+      .headers(setAuthorisation("AUTH_ADM"))
+      .exchange()
+      .expectStatus()
+      .isOk
+
+    val updatedDetails = getOrder(order.id).contactDetails
+    Assertions.assertThat(updatedDetails).isNotNull
+    Assertions.assertThat(updatedDetails?.phoneNumberAvailable).isFalse()
+    Assertions.assertThat(updatedDetails?.contactNumber).isNull()
+  }
+
+  @Test
   fun `Contact details can be updated with a valid contact number`() {
     val order = createOrder()
 
