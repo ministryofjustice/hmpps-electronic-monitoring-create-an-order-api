@@ -45,6 +45,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.StatusUpdate
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.StatusUpdateReason
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.Cohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.UserCohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.CreateOrderDto
@@ -76,6 +77,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.re
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.projections.OrderVersionListInformation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -124,6 +126,59 @@ class OrderServiceTest {
       statusUpdates.filter { update -> update.orderId == orderId }
     }
     service.userCohortService = userCohortService
+  }
+
+  @Nested
+  @DisplayName("Current version status updates")
+  inner class CurrentVersionStatusUpdates {
+    @Test
+    fun `only returns current-version terminal observations newest first with their reasons`() {
+      val order = TestUtilities.createReadyToSubmitOrder()
+      val time = ZonedDateTime.parse("2026-01-01T10:00:00Z")
+      val accepted = StatusUpdate(
+        orderId = order.id,
+        orderVersionId = order.versionId,
+        orderVersionType = order.type,
+        status = ProcessingStatus.ACCEPTED,
+        datetimeOfStatusChange = time,
+      )
+      val rejected = accepted.copy(
+        id = UUID.randomUUID(),
+        status = ProcessingStatus.REJECTED,
+        datetimeOfStatusChange = time.plusHours(1),
+        statusUpdateReasons = mutableListOf(),
+      )
+      rejected.statusUpdateReasons.add(
+        StatusUpdateReason(statusUpdateId = rejected.id, section = "DEVICE_WEARER", details = "Wrong name"),
+      )
+      statusUpdates.addAll(
+        listOf(
+          accepted,
+          rejected,
+          accepted.copy(id = UUID.randomUUID(), orderVersionId = UUID.randomUUID()),
+          accepted.copy(id = UUID.randomUUID(), orderId = UUID.randomUUID()),
+          accepted.copy(id = UUID.randomUUID(), status = ProcessingStatus.SUBMITTED),
+          accepted.copy(id = UUID.randomUUID(), status = ProcessingStatus.CREATED),
+        ),
+      )
+
+      val result = service.getCurrentVersionStatusUpdates(order)
+
+      assertThat(result.map { it.id }).containsExactly(rejected.id, accepted.id)
+      assertThat(result).allMatch { it.versionId == order.versionId }
+      assertThat(result.first().datetimeOfStatusChange).isEqualTo(rejected.datetimeOfStatusChange)
+      assertThat(result.first().statusUpdateReasons.single().section).isEqualTo("DEVICE_WEARER")
+      assertThat(result.first().statusUpdateReasons.single().details).isEqualTo("Wrong name")
+      assertThat(result.last().statusUpdateReasons).isEmpty()
+      verify(statusUpdateRepo, never()).save(any<StatusUpdate>())
+    }
+
+    @Test
+    fun `returns an empty list when there are no terminal observations`() {
+      val order = TestUtilities.createReadyToSubmitOrder()
+
+      assertThat(service.getCurrentVersionStatusUpdates(order)).isEmpty()
+    }
   }
 
   @Nested
@@ -1020,6 +1075,17 @@ class OrderServiceTest {
       assertThat(order.versions.last().isSentencingAct).isTrue()
     }
 
+    @Test
+    fun `A new version inherits the CVL licence approval date`() {
+      val approval = LocalDateTime.of(2026, 1, 1, 0, 0)
+      order.cvlLicenceApproval = approval
+      whenever(authentication.name).thenReturn(order.username)
+
+      service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+      assertThat(order.versions.last().cvlLicenceApproval).isEqualTo(approval)
+    }
+
     @Nested
     @DisplayName("Create Version as Variation")
     inner class CreateVersionAsVariation {
@@ -1897,6 +1963,32 @@ class OrderServiceTest {
   @Nested
   @DisplayName("Cancelled submission amendment")
   inner class CancelledSubmissionReplacement {
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus::class, names = ["SUBMITTED", "REJECTED"])
+    fun `automatic amendments retain stored CVL approval rather than retrieved metadata`(status: OrderStatus) {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = status,
+        username = "mockUser",
+        startDate = ZonedDateTime.now().minusDays(1),
+      )
+      val approval = LocalDateTime.of(2026, 1, 1, 0, 0)
+      source.cvlLicenceApproval = approval
+      val sourceVersion = source.getCurrentVersion()
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+      whenever(fmsService.getLatestOrderVersion(source)).thenReturn(sourceVersion.copy(cvlLicenceApproval = null))
+
+      val result = service.amendOrder(source.id, authentication)
+
+      assertThat(result.order.cvlLicenceApproval).isEqualTo(approval)
+      assertThat(sourceVersion.cvlLicenceApproval).isEqualTo(approval)
+      if (status == OrderStatus.SUBMITTED) {
+        verify(fmsService).getLatestOrderVersion(source)
+      } else {
+        verify(fmsService, never()).getLatestOrderVersion(source)
+      }
+    }
+
     @Test
     fun `blocks variation creation when the submitted order FMS state is unknown`() {
       val source = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED, username = "mockUser")

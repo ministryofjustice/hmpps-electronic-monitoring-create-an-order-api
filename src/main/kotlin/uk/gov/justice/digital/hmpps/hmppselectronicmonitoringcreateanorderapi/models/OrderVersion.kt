@@ -20,6 +20,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.NotifyingOrganisationDDv5
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -159,6 +160,9 @@ data class OrderVersion(
 
   @Column(name = "IS_SENTENCING_ACT", nullable = true)
   var isSentencingAct: Boolean? = null,
+
+  @Column(name = "CVL_LICENCE_APPROVAL", nullable = true)
+  var cvlLicenceApproval: LocalDateTime? = null,
 
   @Transient
   var deviceWearerAdditionalInfo: String? = null,

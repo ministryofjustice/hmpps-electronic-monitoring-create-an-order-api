@@ -74,6 +74,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.ut
 import uk.gov.justice.hmpps.kotlin.common.ErrorResponse
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -2000,6 +2001,70 @@ class OrderControllerTest : IntegrationTestBase() {
       assertThat(result.monitoringConditions).isNotNull()
       assertThat(result.monitoringConditions?.startDate).isEqualTo(mockStartDate)
       assertThat(result.monitoringConditions?.endDate).isEqualTo(mockEndDate)
+    }
+
+    @Test
+    fun `It should return the status updates of the current version`() {
+      val order = createAndPersistPopulatedOrder(status = OrderStatus.SUBMITTED)
+      val caseId = fmsResultRepository.findById(order.fmsResultId!!).orElseThrow().caseId!!
+      rejectOrderService.execute(
+        caseId,
+        ZonedDateTime.parse("2025-01-01T10:00:00Z"),
+        listOf(RejectionReason("DEVICE_WEARER", "Wrong name")),
+      )
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody(OrderDto::class.java)
+        .returnResult()
+        .responseBody!!
+
+      assertThat(result.statusUpdates).hasSize(1)
+      assertThat(result.statusUpdates[0].versionId).isEqualTo(order.versionId)
+      assertThat(result.statusUpdates[0].status).isEqualTo(ProcessingStatus.REJECTED)
+      assertThat(result.statusUpdates[0].statusUpdateReasons).hasSize(1)
+      assertThat(result.statusUpdates[0].statusUpdateReasons[0].section).isEqualTo("DEVICE_WEARER")
+      assertThat(result.statusUpdates[0].statusUpdateReasons[0].details).isEqualTo("Wrong name")
+    }
+
+    @Test
+    fun `It should return an empty list of status updates when there are none`() {
+      val order = createOrder()
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody(OrderDto::class.java)
+        .returnResult()
+        .responseBody!!
+
+      assertThat(result.statusUpdates).isEmpty()
+    }
+
+    @Test
+    fun `It should return the cvl licence approval date when licences are imported`() {
+      val order = createSubmittedOrder()
+      order.cvlLicenceApproval = LocalDateTime.of(2026, 1, 1, 0, 0)
+      repo.save(order)
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody(OrderDto::class.java)
+        .returnResult()
+        .responseBody!!
+
+      assertThat(result.cvlLicenceApprovalDateTime).isEqualTo(LocalDateTime.of(2026, 1, 1, 0, 0))
     }
   }
 

@@ -32,6 +32,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderInformationMonitoringConditionsDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderInformationPageDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderSearchResultDto
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.OrderStatusUpdateDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.VersionInformationDTO
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DocumentType
@@ -163,6 +164,16 @@ class OrderService(
     if (order.status != OrderStatus.SUBMITTED) return order.status == OrderStatus.REJECTED
     return determineAmendmentOutcome(order) != null
   }
+
+  @Transactional(readOnly = true)
+  fun getCurrentVersionStatusUpdates(order: Order): List<OrderStatusUpdateDto> =
+    statusUpdateRepo.findAllByOrderId(order.id)
+      .filter {
+        it.orderVersionId == order.versionId &&
+          it.status in setOf(ProcessingStatus.ACCEPTED, ProcessingStatus.REJECTED)
+      }
+      .sortedByDescending { it.datetimeOfStatusChange }
+      .map { OrderStatusUpdateDto.from(it) }
 
   private fun determineAmendmentOutcome(order: Order): ProcessingStatus? {
     if (order.status == OrderStatus.REJECTED) return ProcessingStatus.REJECTED
@@ -360,6 +371,7 @@ class OrderService(
     val isVariation = versionType in RequestType.VARIATION_TYPES
     variationDetails = null
     isSentencingAct = sourceOrder.isSentencingAct
+    cvlLicenceApproval = sourceOrder.cvlLicenceApproval
 
     orderParameters =
       sourceVersion.orderParameters?.copy(versionId = newVersionId, id = UUID.randomUUID(), haveLicence = null)
