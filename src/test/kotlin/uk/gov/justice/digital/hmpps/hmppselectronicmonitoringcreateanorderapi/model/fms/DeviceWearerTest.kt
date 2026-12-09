@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.test.context.ActiveProfiles
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.config.FeatureFlags
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.OrderTestBase
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.ContactDetails
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DetailsOfInstallation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Mappa
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
@@ -404,6 +405,66 @@ class DeviceWearerTest : OrderTestBase() {
     val fmsDeviceWearer = FmsDeviceWearer.fromOrder(order, featureFlags, dataSource)
 
     assertThat(fmsDeviceWearer.riskDetails).isEqualTo("some details")
+  }
+
+  @Test
+  fun `It should send contact number when phone number available is true and contact number provided`() {
+    val order = createOrder(
+      dataDictionaryVersion = DataDictionaryVersion.DDV6,
+      deviceWearer = createDeviceWearer(),
+    )
+
+    order.contactDetails =
+      ContactDetails(
+        versionId = order.getCurrentVersion().id,
+        phoneNumberAvailable = true,
+        contactNumber = "01234567890",
+      )
+
+    val featureFlags = FeatureFlags(dataDictionaryVersion = DataDictionaryVersion.DDV6, ddV6CourtMappings = true)
+    val fmsDeviceWearer = FmsDeviceWearer.fromOrder(order, featureFlags, dataSource)
+
+    assertThat(fmsDeviceWearer.phoneNumber).isEqualTo("00441234567890")
+  }
+
+  @Test
+  fun `It should send contact number when phone number available is null`() {
+    val order = createOrder(
+      dataDictionaryVersion = DataDictionaryVersion.DDV6,
+      deviceWearer = createDeviceWearer(),
+    )
+
+    order.contactDetails =
+      ContactDetails(
+        versionId = order.getCurrentVersion().id,
+        phoneNumberAvailable = null,
+        contactNumber = "01234567890",
+      )
+
+    val featureFlags = FeatureFlags(dataDictionaryVersion = DataDictionaryVersion.DDV6, ddV6CourtMappings = true)
+    val fmsDeviceWearer = FmsDeviceWearer.fromOrder(order, featureFlags, dataSource)
+
+    assertThat(fmsDeviceWearer.phoneNumber).isEqualTo("00441234567890")
+  }
+
+  @Test
+  fun `It should not send stale contact number when phone number available is false even if contact number provided`() {
+    val order = createOrder(
+      dataDictionaryVersion = DataDictionaryVersion.DDV6,
+      deviceWearer = createDeviceWearer(),
+    )
+
+    order.contactDetails =
+      ContactDetails(
+        versionId = order.getCurrentVersion().id,
+        phoneNumberAvailable = false,
+        contactNumber = "01234567890",
+      )
+
+    val featureFlags = FeatureFlags(dataDictionaryVersion = DataDictionaryVersion.DDV6, ddV6CourtMappings = true)
+    val fmsDeviceWearer = FmsDeviceWearer.fromOrder(order, featureFlags, dataSource)
+
+    assertThat(fmsDeviceWearer.phoneNumber).isNull()
   }
 
   @Test
