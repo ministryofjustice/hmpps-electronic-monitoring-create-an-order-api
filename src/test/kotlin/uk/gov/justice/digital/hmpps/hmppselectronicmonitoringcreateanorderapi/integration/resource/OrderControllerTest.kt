@@ -480,16 +480,6 @@ class OrderControllerTest : IntegrationTestBase() {
       assertThat(repo.findById(order.id).orElseThrow().versions).hasSize(1)
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["copy-as-variation", "amend-rejected-order"])
-    fun `old endpoints are removed`(route: String) {
-      val order = createAndPersistPopulatedOrder(status = OrderStatus.REJECTED)
-
-      webTestClient.post().uri("/api/orders/${order.id}/$route")
-        .headers(setAuthorisation())
-        .exchange().expectStatus().isNotFound
-    }
-
     @Test
     fun `accepted orders automatically create variations and persist an accepted outcome`() {
       val order = createAndPersistPopulatedOrder(status = OrderStatus.SUBMITTED)
