@@ -1,0 +1,66 @@
+{
+  "result": [
+    {
+      "message": "The request has been processed successfully.",
+      "payload": {
+        "case_id": "CURFEW_CASE",
+        "device_wearer": {},
+        "monitoring_order": {
+          "curfew_start": "2026-11-30 19:00:00",
+          "curfew_end": "2100-01-31 07:00:00",
+          "curfew_duration": [
+            {
+              "location": "primary",
+              "allday": "",
+              "schedule": [
+                {
+                  "repeat_until": "2000-01-01",
+                  "days": [
+                    { "day": "Mo", "start": "01:00:00", "end": "22:00:00" }
+                  ]
+                },
+                {
+                  "repeat_until": "2100-01-31",
+                  "days": [
+                    { "day": "Mo", "start": "19:00:00", "end": "07:00:00" },
+                    { "day": "Tu", "start": "19:00:00", "end": "07:00:00" }
+                  ]
+                },
+                {
+                  "repeat_until": "",
+                  "days": [
+                    { "day": "Wed", "start": "20:00:00", "end": "08:00:00" }
+                  ]
+                }
+              ]
+            },
+            {
+              "location": "secondary",
+              "allday": "",
+              "schedule": [
+                {
+                  "repeat_until": "2000-01-01",
+                  "days": [
+                    { "day": "Mo", "start": "01:00:00", "end": "22:00:00" }
+                  ]
+                }
+              ]
+            },
+            {
+              "location": "tertiary",
+              "allday": "",
+              "schedule": [
+                {
+                  "repeat_until": "",
+                  "days": [
+                    { "day": "Th", "start": "21:00:00", "end": "06:00:00" }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
