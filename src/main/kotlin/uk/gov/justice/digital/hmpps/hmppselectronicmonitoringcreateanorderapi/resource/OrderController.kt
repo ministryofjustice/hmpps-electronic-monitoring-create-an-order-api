@@ -54,6 +54,28 @@ class OrderController(@Autowired val orderService: OrderService) {
     return ResponseEntity(convertToDto(order), HttpStatus.OK)
   }
 
+  // TODO: Keep this endpoint for backwards compatibility with the front end, but remove it when the front end is updated to use the new endpoint below
+  @PostMapping("/orders/{orderId}/copy-as-variation")
+  fun createVariationFromExisting(
+    @PathVariable orderId: UUID,
+    authentication: Authentication,
+  ): ResponseEntity<OrderDto> {
+    val newVersion =
+      orderService.createVersion(orderId, authentication as JwtAuthenticationToken, RequestType.VARIATION)
+    return ResponseEntity(convertToDto(newVersion), HttpStatus.OK)
+  }
+
+  // TODO: Keep this endpoint for backwards compatibility with the front end, but remove it when the front end is updated to use the new endpoint below
+  @PostMapping("/orders/{orderId}/amend-rejected-order")
+  fun amendOriginalOrderVersion(
+    @PathVariable orderId: UUID,
+    authentication: Authentication,
+  ): ResponseEntity<OrderDto> {
+    val newVersion =
+      orderService.createVersion(orderId, authentication as JwtAuthenticationToken, RequestType.AMEND_ORIGINAL_REQUEST)
+    return ResponseEntity(convertToDto(newVersion), HttpStatus.OK)
+  }
+
   @PostMapping("/orders/{orderId}/amend")
   fun createAmendment(@PathVariable orderId: UUID, authentication: Authentication): ResponseEntity<OrderAmendmentDto> {
     val result = orderService.amendOrder(orderId, authentication as JwtAuthenticationToken)
