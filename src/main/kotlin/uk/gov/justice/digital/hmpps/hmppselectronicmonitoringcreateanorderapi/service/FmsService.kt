@@ -81,15 +81,8 @@ class FmsService(
                   abstinence = linkedMonitoringOrder.abstinence,
                 )
               }
-            } catch (ex: CreateSercoEntityException) {
-              eventService.recordEvent(
-                "Failed to retrieve linked dual tag order from FMS: $linkedDualTagCase",
-                mapOf(
-                  "error" to (ex.message ?: ""),
-                  "caseId" to caseId,
-                  "linkedDualTagCase" to linkedDualTagCase,
-                ),
-              )
+            } catch (_: CreateSercoEntityException) {
+              recordOrderVersionFallback("linked_dual_tag")
               return null
             }
           }
@@ -110,19 +103,19 @@ class FmsService(
 
           fmsOrderDetailsRepository.save(orderDetails)
           return result
-        } catch (ex: CreateSercoEntityException) {
-          val errorMessage = ex.message ?: ""
-          eventService.recordEvent(
-            "Failed to retrieve latest order from FMS: $caseId",
-            mapOf(
-              "error" to errorMessage,
-              "caseId" to caseId,
-            ),
-          )
+        } catch (_: CreateSercoEntityException) {
+          recordOrderVersionFallback("primary")
         }
       }
     }
     return null
+  }
+
+  private fun recordOrderVersionFallback(lookup: String) {
+    eventService.recordDiagnosticEvent(
+      "FMS_Latest_Order_Version_Fallback",
+      mapOf("lookup" to lookup, "outcome" to "fallback"),
+    )
   }
 
   fun getCaseState(order: Order): CaseState {

@@ -13,6 +13,7 @@
 - [Running the service locally](#running-the-service-locally)
 - [Using local API endpoints](#using-local-api-endpoints)
 - [Running this service and the CEMO frontend locally](#running-this-service-and-the-cemo-frontend-locally)
+- [FMS diagnostics](#fms-diagnostics)
 - [Tests](#tests)
 
 ---
@@ -178,6 +179,12 @@ Use your HMPPS Auth credentials (dev) to sign in.
 
 ---
 
+
+## FMS diagnostics
+
+Application Insights records `FMS_Dependency_Call` on failures in FMS token acquisition, reads, writes, and attachment uploads. Events contain `operation`, `outcome`, `failureCategory`, and `httpStatusCode` when FMS returned an error status. `eventTimeMs` is the elapsed time for that call; token acquisition is timed separately.
+
+`FMS_Latest_Order_Version_Fallback` records when the latest-version lookup falls back, with `lookup` set to `primary` or `linked_dual_tag`. These events replace the two case-specific retrieval failure names. Neither event includes case IDs, payloads, or exception messages.
 
 ## Tests
 

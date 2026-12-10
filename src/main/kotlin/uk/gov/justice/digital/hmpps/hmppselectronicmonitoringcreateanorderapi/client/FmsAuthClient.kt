@@ -18,6 +18,7 @@ class FmsAuthClient(
   @Value("\${services.serco.client-secret}") clientSecret: String,
   @Value("\${services.serco.username}") val username: String,
   @Value("\${services.serco.password}") val password: String,
+  private val callTelemetry: FmsCallTelemetry,
 ) {
   private val webClient: WebClient = WebClient.builder().baseUrl(
     authUrl,
@@ -26,7 +27,7 @@ class FmsAuthClient(
     "$clientId:$clientSecret".toByteArray(),
   )
 
-  fun getClientToken(): String {
+  fun getClientToken(): String = callTelemetry.observe("get_client_token") {
     val response =
       webClient
         .post()
@@ -38,15 +39,17 @@ class FmsAuthClient(
         )
         .header("Authorization", "Basic $encodedCredentials")
         .retrieve()
-        .onStatus({ t -> t.value() == 403 }, {
+        .onStatus({ t -> t.value() == 403 }, { response ->
+          httpError(response.statusCode())
           Mono.error(SercoConnectionException("Invalid credentials used."))
         })
-        .onStatus({ t -> t.value() == 503 }, {
+        .onStatus({ t -> t.value() == 503 }, { response ->
+          httpError(response.statusCode())
           Mono.error(SercoConnectionException("Serco authentication service is unavailable."))
         })
         .bodyToMono(String::class.java)
-        .block()
+        .blockObserved()
 
-    return JSONParser(response).parseObject()["access_token"].toString()
+    JSONParser(response).parseObject()["access_token"].toString()
   }
 }
