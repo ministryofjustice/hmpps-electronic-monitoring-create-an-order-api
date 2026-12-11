@@ -8,6 +8,7 @@ generic-service:
     host: hmpps-electronic-monitoring-create-an-order-api-preprod.hmpps.service.justice.gov.uk
 
   env:
+    FEATURE_FLAGS_URL: "https://feature-toggles-preprod.hmpps.service.justice.gov.uk"
     APPLICATIONINSIGHTS_CONFIGURATION_FILE: "applicationinsights.dev.json"
     HMPPS_AUTH_URL: "https://sign-in-preprod.hmpps.service.justice.gov.uk/auth"
     DOCUMENT_MANAGEMENT_URL: "https://document-api-preprod.hmpps.service.justice.gov.uk/"

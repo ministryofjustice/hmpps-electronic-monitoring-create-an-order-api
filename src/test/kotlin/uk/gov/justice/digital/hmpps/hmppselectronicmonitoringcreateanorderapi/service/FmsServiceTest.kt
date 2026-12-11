@@ -14,7 +14,9 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.boot.test.autoconfigure.json.JsonTest
@@ -72,7 +74,6 @@ class FmsServiceTest {
       dataDictionaryVersion = DataDictionaryVersion.DDV6,
       ddV6CourtMappings = false,
       deviceWearerPayloadVersion = DeviceWearerPayloadVersion.Prod,
-      getApiEnabled = true,
     )
   private lateinit var env: Environment
 
@@ -98,6 +99,7 @@ class FmsServiceTest {
         eventService,
         fmsOrderDetailsRepository,
         mock(),
+        featureFlagService(true),
       )
   }
 
@@ -162,11 +164,11 @@ class FmsServiceTest {
         dataDictionaryVersion = DataDictionaryVersion.DDV6,
         ddV6CourtMappings = false,
         deviceWearerPayloadVersion = DeviceWearerPayloadVersion.Dev,
-        getApiEnabled = true,
       ),
       eventService,
       fmsOrderDetailsRepository,
       mock(),
+      featureFlagService(true),
     )
 
     service.submitOrder(mockOrder, FmsOrderSource.CEMO)
@@ -492,11 +494,11 @@ class FmsServiceTest {
           dataDictionaryVersion = DataDictionaryVersion.DDV6,
           ddV6CourtMappings = false,
           deviceWearerPayloadVersion = DeviceWearerPayloadVersion.Dev,
-          getApiEnabled = false,
         ),
         eventService,
         fmsOrderDetailsRepository,
         mock(),
+        featureFlagService(false),
       )
 
       val mockOrder = TestUtilities.createReadyToSubmitOrder(status = OrderStatus.SUBMITTED)
@@ -708,4 +710,8 @@ class FmsServiceTest {
     assertThat(service.getCaseState(order)).isEqualTo(CaseState.UNKNOWN)
     verifyNoInteractions(mockClient)
   }
+}
+
+private fun featureFlagService(getApiEnabled: Boolean) = mock<FeatureFlagService> {
+  on { isGetApiEnabled() } doReturn getApiEnabled
 }

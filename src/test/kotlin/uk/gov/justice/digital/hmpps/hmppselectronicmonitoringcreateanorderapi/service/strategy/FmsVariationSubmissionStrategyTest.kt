@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.core.io.ClassPathResource
@@ -47,6 +49,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.FeatureFlagService
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
 import java.time.ZonedDateTime
 import java.util.Optional
@@ -66,7 +69,6 @@ class FmsVariationSubmissionStrategyTest {
       dataDictionaryVersion = DataDictionaryVersion.DDV6,
       ddV6CourtMappings = false,
       deviceWearerPayloadVersion = DeviceWearerPayloadVersion.Prod,
-      getApiEnabled = true,
     )
   private val mockOrderId = UUID.randomUUID()
   private val mockOrderVersionId = UUID.randomUUID()
@@ -109,6 +111,7 @@ class FmsVariationSubmissionStrategyTest {
         repo,
         fmsOrderDetailsRepository,
         statusUpdateRepo,
+        featureFlagService(true),
       )
   }
 
@@ -139,11 +142,11 @@ class FmsVariationSubmissionStrategyTest {
           dataDictionaryVersion = DataDictionaryVersion.DDV6,
           ddV6CourtMappings = false,
           deviceWearerPayloadVersion = DeviceWearerPayloadVersion.Prod,
-          getApiEnabled = false,
         ),
         repo,
         fmsOrderDetailsRepository,
         statusUpdateRepo,
+        featureFlagService(false),
       )
     val mockSubmissionResultId = UUID.randomUUID()
     val order = TestUtilities.createReadyToSubmitOrder(
@@ -731,11 +734,11 @@ class FmsVariationSubmissionStrategyTest {
         dataDictionaryVersion = DataDictionaryVersion.DDV6,
         ddV6CourtMappings = true,
         deviceWearerPayloadVersion = mockFeatureFlags.deviceWearerPayloadVersion,
-        getApiEnabled = true,
       ),
       repo,
       fmsOrderDetailsRepository,
       statusUpdateRepo,
+      featureFlagService(true),
     )
 
     val result = strategy.submitOrder(order, FmsOrderSource.CEMO)
@@ -891,4 +894,8 @@ class FmsVariationSubmissionStrategyTest {
         ),
       ),
     )
+}
+
+private fun featureFlagService(getApiEnabled: Boolean) = mock<FeatureFlagService> {
+  on { isGetApiEnabled() } doReturn getApiEnabled
 }
