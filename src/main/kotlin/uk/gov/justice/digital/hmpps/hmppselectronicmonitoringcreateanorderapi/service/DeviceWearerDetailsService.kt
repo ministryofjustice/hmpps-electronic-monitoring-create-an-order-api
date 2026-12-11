@@ -27,8 +27,11 @@ class DeviceWearerDetailsService(
     val normalisedOrganisationSearchId = normaliseOrganisationSearchId(organisationSearchId)
 
     val order = this.findEditableOrder(orderId, username)
-    val notifyingOrganisation = order.interestedParties?.notifyingOrganisation
-    val record = fetchPersonRecord(notifyingOrganisation, normalisedOrganisationSearchId, order.versionId)
+    val identifierType = resolveIdentifierType(
+      order.interestedParties?.notifyingOrganisation,
+      normalisedOrganisationSearchId,
+    )
+    val record = fetchPersonRecord(identifierType, normalisedOrganisationSearchId, order.versionId)
     record.deviceWearer?.let { deviceWearer ->
       if (deviceWearer.gender.isNullOrBlank()) {
         deviceWearer.gender = Gender.NOT_ABLE_TO_PROVIDE_THIS_INFORMATION.name
@@ -40,7 +43,7 @@ class DeviceWearerDetailsService(
 
     if (featureFlags.cvlIntegrationEnabled) {
       try {
-        val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
+        val licenceSummary = fetchCvlRecord(identifierType, normalisedOrganisationSearchId)
         val licence = licenceSummary?.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
         if (licence != null) {
           val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
@@ -58,8 +61,11 @@ class DeviceWearerDetailsService(
   fun getDetailsOverview(organisationSearchId: String, orderId: UUID, username: String): GetCorePersonDetailsResponse {
     val normalisedOrganisationSearchId = normaliseOrganisationSearchId(organisationSearchId)
     val order = this.findEditableOrder(orderId, username)
-    val notifyingOrganisation = order.interestedParties?.notifyingOrganisation
-    val details = fetchPersonRecord(notifyingOrganisation, normalisedOrganisationSearchId, order.versionId)
+    val identifierType = resolveIdentifierType(
+      order.interestedParties?.notifyingOrganisation,
+      normalisedOrganisationSearchId,
+    )
+    val details = fetchPersonRecord(identifierType, normalisedOrganisationSearchId, order.versionId)
 
     return GetCorePersonDetailsResponse(
       firstName = details.deviceWearer?.firstName,
@@ -69,32 +75,37 @@ class DeviceWearerDetailsService(
     )
   }
 
+  private fun resolveIdentifierType(notifyingOrganisation: String?, organisationSearchId: String): IdentifierType =
+    when (notifyingOrganisation) {
+      NotifyingOrganisationDDv5.PRISON.name, NotifyingOrganisationDDv5.YOUTH_CUSTODY_SERVICE.name ->
+        IdentifierType.PRISON_NUMBER
+
+      NotifyingOrganisationDDv5.PROBATION.name -> if (PRISON_NUMBER_PATTERN.matches(organisationSearchId)) {
+        IdentifierType.PRISON_NUMBER
+      } else {
+        IdentifierType.CRN
+      }
+
+      else -> throw BadRequestException(
+        "Notifying organisation $notifyingOrganisation is unsupported for Core Person Record lookup",
+      )
+    }
+
   private fun fetchPersonRecord(
-    notifyingOrganisation: String?,
+    identifierType: IdentifierType,
     organisationSearchId: String,
     versionId: UUID,
-  ): CorePersonRecord = when (notifyingOrganisation) {
-    NotifyingOrganisationDDv5.PRISON.name, NotifyingOrganisationDDv5.YOUTH_CUSTODY_SERVICE.name ->
-      webClient.getPersonByPrisonNumber(organisationSearchId, versionId)
-
-    NotifyingOrganisationDDv5.PROBATION.name ->
-      webClient.getPersonByCrn(organisationSearchId, versionId)
-
-    else -> throw BadRequestException(
-      "Notifying organisation $notifyingOrganisation is unsupported for Core Person Record lookup",
-    )
+  ): CorePersonRecord = when (identifierType) {
+    IdentifierType.PRISON_NUMBER -> webClient.getPersonByPrisonNumber(organisationSearchId, versionId)
+    IdentifierType.CRN -> webClient.getPersonByCrn(organisationSearchId, versionId)
   }
 
-  private fun fetchCvlRecord(notifyingOrganisation: String?, organisationSearchId: String): LicenceSummary? = when {
-    notifyingOrganisation == NotifyingOrganisationDDv5.PRISON.name ||
-      notifyingOrganisation == NotifyingOrganisationDDv5.YOUTH_CUSTODY_SERVICE.name ->
-      createAndVaryALicenceApi.getLicenceByPrisonNumber(organisationSearchId)
-    notifyingOrganisation == NotifyingOrganisationDDv5.PROBATION.name ->
-      createAndVaryALicenceApi.getLicenceByCrn(organisationSearchId)
-    else -> throw BadRequestException(
-      "Notifying organisation $notifyingOrganisation is unsupported for CVL record lookup",
-    )
-  }
+  private fun fetchCvlRecord(identifierType: IdentifierType, organisationSearchId: String): LicenceSummary? =
+    when (identifierType) {
+      IdentifierType.PRISON_NUMBER ->
+        createAndVaryALicenceApi.getLicenceByPrisonNumber(organisationSearchId.uppercase())
+      IdentifierType.CRN -> createAndVaryALicenceApi.getLicenceByCrn(organisationSearchId)
+    }
 
   private fun normaliseOrganisationSearchId(organisationSearchId: String): String {
     val trimmedOrganisationSearchId = organisationSearchId.trim()
@@ -105,7 +116,13 @@ class DeviceWearerDetailsService(
     return trimmedOrganisationSearchId
   }
 
+  private enum class IdentifierType {
+    PRISON_NUMBER,
+    CRN,
+  }
+
   private companion object {
+    val PRISON_NUMBER_PATTERN = Regex("[A-Z][0-9]{4}[A-Z]{2}", RegexOption.IGNORE_CASE)
     private val log = LoggerFactory.getLogger(this::class.java)
   }
 }

@@ -209,6 +209,7 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
 
       assertNull(createAndVaryALicenceApiClient.getLicenceConditions("987654"))
       assertThat(warnings()).hasSize(1)
+      assertThat(warnings()).hasSize(1)
       assertThat(warnings().single().formattedMessage).doesNotContain("987654")
     }
 
