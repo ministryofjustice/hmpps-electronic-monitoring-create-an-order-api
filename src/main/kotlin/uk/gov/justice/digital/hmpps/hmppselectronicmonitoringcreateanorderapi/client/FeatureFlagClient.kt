@@ -58,6 +58,6 @@ class FeatureFlagClient(private val properties: FeatureFlagProperties) {
 
   companion object {
     private val RETRY_BACKOFF: Duration = Duration.ofSeconds(60)
-    private const val ENTITY_ID = ""
+    private const val ENTITY_ID = "hmpps-electronic-monitoring-create-an-order-api"
   }
 }
