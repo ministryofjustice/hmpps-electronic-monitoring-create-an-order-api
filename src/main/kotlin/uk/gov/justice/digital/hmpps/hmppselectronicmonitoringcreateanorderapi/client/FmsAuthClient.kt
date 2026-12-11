@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.BodyInserters
 import org.springframework.web.reactive.function.client.WebClient
 import reactor.core.publisher.Mono
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.DependencyCallTelemetry.Dependency
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.SercoConnectionException
 import java.util.*
 
@@ -18,7 +19,7 @@ class FmsAuthClient(
   @Value("\${services.serco.client-secret}") clientSecret: String,
   @Value("\${services.serco.username}") val username: String,
   @Value("\${services.serco.password}") val password: String,
-  private val callTelemetry: FmsCallTelemetry,
+  private val callTelemetry: DependencyCallTelemetry,
 ) {
   private val webClient: WebClient = WebClient.builder().baseUrl(
     authUrl,
@@ -27,7 +28,7 @@ class FmsAuthClient(
     "$clientId:$clientSecret".toByteArray(),
   )
 
-  fun getClientToken(): String = callTelemetry.observe("get_client_token") {
+  fun getClientToken(): String = callTelemetry.observe(Dependency.FMS, "get_client_token") {
     val response =
       webClient
         .post()

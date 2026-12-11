@@ -12,10 +12,14 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.TimeSource
 
-// this is a helper/fallback class for interpreting low quality responses when calling upstream
 @Component
-class FmsCallTelemetry(private val eventService: EventService) {
-  internal fun <T> observe(operation: String, call: Observation.() -> T): T {
+class DependencyCallTelemetry(private val eventService: EventService) {
+  internal enum class Dependency(val eventName: String, val telemetryName: String? = null) {
+    FMS("FMS_Dependency_Call"),
+    CVL("External_Dependency_Call", "cvl"),
+  }
+
+  internal fun <T> observe(dependency: Dependency, operation: String, call: Observation.() -> T): T {
     val start = TimeSource.Monotonic.markNow()
     val observation = Observation()
     var completed = false
@@ -25,8 +29,9 @@ class FmsCallTelemetry(private val eventService: EventService) {
       val failure = observation.failure ?: if (completed) null else Failure("client_error")
       if (failure != null) {
         eventService.recordDiagnosticEvent(
-          "FMS_Dependency_Call",
+          dependency.eventName,
           buildMap {
+            dependency.telemetryName?.let { put("dependency", it) }
             put("operation", operation)
             put("outcome", "failure")
             put("failureCategory", failure.category)
@@ -50,9 +55,12 @@ class FmsCallTelemetry(private val eventService: EventService) {
       observedFailure.compareAndSet(null, Failure("response_error"))
     }
 
-    fun <T : Any> Mono<T>.blockObserved(): T? = doOnError { error ->
+    fun recordFailure(error: Throwable) {
       observedFailure.compareAndSet(null, classify(error))
-    }.block().also { if (it == null) responseError() }
+    }
+
+    fun <T : Any> Mono<T>.blockObserved(): T? = doOnError(::recordFailure).block()
+      .also { if (it == null) responseError() }
 
     // infer the failure category from the exception type, and set it if not already set
     private fun classify(error: Throwable): Failure = when {

@@ -10,6 +10,7 @@ import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
 import reactor.core.publisher.Mono
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.DependencyCallTelemetry.Dependency
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.CreateSercoEntityException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FmsOrderSource
@@ -25,14 +26,14 @@ import java.util.*
 class FmsClient(
   @Value("\${services.serco.url}") url: String,
   private val fmsAuthClient: FmsAuthClient,
-  private val callTelemetry: FmsCallTelemetry,
+  private val callTelemetry: DependencyCallTelemetry,
 ) {
 
   private val webClient: WebClient = WebClient.builder().baseUrl(url).build()
 
-  private fun <T> observeCall(operation: String, call: FmsCallTelemetry.Observation.(String) -> T): T {
+  private fun <T> observeCall(operation: String, call: DependencyCallTelemetry.Observation.(String) -> T): T {
     val token = fmsAuthClient.getClientToken()
-    return callTelemetry.observe(operation) { call(token) }
+    return callTelemetry.observe(Dependency.FMS, operation) { call(token) }
   }
 
   private fun resolvePath(orderSource: FmsOrderSource, cemoPath: String, commonPlatformPath: String): String =

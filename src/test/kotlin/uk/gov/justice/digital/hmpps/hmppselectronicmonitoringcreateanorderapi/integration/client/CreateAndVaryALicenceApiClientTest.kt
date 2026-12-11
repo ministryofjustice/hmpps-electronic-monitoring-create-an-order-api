@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.microsoft.applicationinsights.TelemetryClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -16,9 +17,15 @@ import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.assertNull
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.CreateAndVaryALicenceApiClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.IntegrationTestBase
@@ -31,6 +38,9 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
 
   @Autowired
   lateinit var createAndVaryALicenceApiClient: CreateAndVaryALicenceApiClient
+
+  @MockitoBean
+  lateinit var telemetryClient: TelemetryClient
 
   val licences = listOf(LicenceSummary("999999", "APPROVED", LocalDateTime.of(2020, 1, 1, 1, 1)))
 
@@ -54,6 +64,22 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
   }
 
   private fun warnings() = logAppender.list.filter { it.level == Level.WARN }
+
+  private fun verifyFailure(operation: String, category: String, status: Int? = null) {
+    verify(telemetryClient).trackEvent(
+      eq("External_Dependency_Call"),
+      eq(
+        buildMap {
+          put("dependency", "cvl")
+          put("operation", operation)
+          put("outcome", "failure")
+          put("failureCategory", category)
+          status?.let { put("httpStatusCode", it.toString()) }
+        },
+      ),
+      argThat { (get("eventTimeMs") ?: -1.0) >= 0.0 },
+    )
+  }
 
   @Nested
   @DisplayName("GET licence details")
@@ -194,13 +220,15 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `it does not log a warning when the licence is not found`() {
+    fun `it does not report a failure when the licence is not found`() {
       createAndVaryALicenceApi.stubGetLicenceConditionsError("1", 404)
       createAndVaryALicenceApi.stubGetLicenceByCrnError("X123456", 404)
 
       assertNull(createAndVaryALicenceApiClient.getLicenceConditions("1"))
       assertNull(createAndVaryALicenceApiClient.getLicenceByCrn("X123456"))
       assertThat(warnings()).isEmpty()
+      verify(telemetryClient, never())
+        .trackEvent(eq("External_Dependency_Call"), any<Map<String, String>>(), any<Map<String, Double>>())
     }
 
     @Test
@@ -208,8 +236,9 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
       createAndVaryALicenceApi.stubGetLicenceConditionsError("987654", 500)
 
       assertNull(createAndVaryALicenceApiClient.getLicenceConditions("987654"))
-      assertThat(warnings()).hasSize(1)
       assertThat(warnings().single().formattedMessage).doesNotContain("987654")
+      assertThat(warnings().single().throwableProxy).isNull()
+      verifyFailure("get_licence_conditions", "http_error", 500)
     }
 
     @Test
@@ -226,6 +255,7 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
 
       assertNull(createAndVaryALicenceApiClient.getLicenceByCrn("X123456"))
       assertThat(warnings()).hasSize(1)
+      verifyFailure("get_licence_summary", "response_error")
     }
 
     @Test
@@ -242,6 +272,7 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
 
       assertNull(createAndVaryALicenceApiClient.getLicenceByCrn("X123456"))
       assertThat(warnings()).hasSize(1)
+      verifyFailure("get_licence_summary", "transport_error")
     }
   }
 }
