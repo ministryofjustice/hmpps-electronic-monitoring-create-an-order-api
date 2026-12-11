@@ -1,0 +1,167 @@
+package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.external.cvl
+
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.Licence
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.LicenceConditionMapper
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.*
+
+class LicenceConditionMapperTest {
+  private val licenceConditions =
+    this::class.java.getResource("/fixtures/cvl/licenceConditionsWithEM.json")!!.readText()
+
+  private val licenceConditionsWithoutEM =
+    this::class.java.getResource("/fixtures/cvl/licenceConditionsWithoutEM.json")!!.readText()
+
+  private val versionId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000")
+
+  @Test
+  fun `maps to curfew monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<CurfewConditions>()
+
+    assertThat(monitoringConditions).hasSize(1)
+    val monitoringCondition = monitoringConditions.single()
+
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.curfewDescription,
+    ).isEqualTo(
+      "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
+    )
+  }
+
+  @Test
+  fun `maps to trail monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<TrailMonitoringConditions>()
+
+    assertThat(monitoringConditions).hasSize(1)
+    val monitoringCondition = monitoringConditions.single()
+
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2027-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+  }
+
+  @Test
+  fun `maps to alcohol level and abstinence monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<AlcoholMonitoringConditions>()
+
+    assertThat(monitoringConditions).hasSize(2)
+
+    val byType = monitoringConditions.associateBy { it.monitoringType }
+
+    assertThat(byType.keys).containsExactlyInAnyOrder(
+      AlcoholMonitoringType.ALCOHOL_LEVEL,
+      AlcoholMonitoringType.ALCOHOL_ABSTINENCE,
+    )
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).versionId.toString(),
+    ).isEqualTo(versionId.toString())
+    assertThat(byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).startDate).isEqualTo(
+      LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
+    )
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_LEVEL).endDate,
+    ).isEqualTo(LocalDate.parse("2027-02-05").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).versionId.toString(),
+    ).isEqualTo(versionId.toString())
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).startDate,
+    ).isEqualTo(
+      LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")),
+    )
+    assertThat(
+      byType.getValue(AlcoholMonitoringType.ALCOHOL_ABSTINENCE).endDate,
+    ).isEqualTo(
+      LocalDate.parse("2027-01-01").atStartOfDay(ZoneId.of("Europe/London")),
+    )
+  }
+
+  @Test
+  fun `maps restriction to enforcement monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>()
+
+    assertThat(monitoringConditions).hasSize(2)
+    val monitoringCondition = monitoringConditions.single { it.zoneType == EnforcementZoneType.RESTRICTION }
+
+    assertThat(monitoringCondition.versionId.toString() == versionId.toString())
+    assertThat(monitoringCondition.startDate)
+      .isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.endDate)
+      .isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType == EnforcementZoneType.RESTRICTION).isTrue()
+    assertThat(monitoringCondition.description).isEqualTo(
+      "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
+    assertThat(monitoringCondition.duration).isEqualTo("At all times (24/7).")
+    assertThat(monitoringCondition.description).isEqualTo(
+      "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
+    )
+  }
+
+  @Test
+  fun `maps exclusion with text to enforcement monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>().filter {
+      it.zoneType ==
+        EnforcementZoneType.EXCLUSION
+    }
+
+    assertThat(monitoringConditions).hasSize(1)
+    val monitoringCondition = monitoringConditions.single()
+
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(monitoringCondition.zoneType).isEqualTo(EnforcementZoneType.EXCLUSION)
+    assertThat(
+      monitoringCondition.description,
+    ).isEqualTo("Not to enter test without the prior approval of your supervising officer.")
+    assertThat(monitoringCondition.duration).isEqualTo("At all times (24/7).")
+    assertThat(
+      monitoringCondition.description,
+    ).isEqualTo("Not to enter test without the prior approval of your supervising officer.")
+  }
+
+  @Test
+  fun `maps a licence which contains no electronic monitoring conditions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsWithoutEM)
+    val result = LicenceConditionMapper().map(licence, versionId)
+
+    assertThat(result).hasSize(0)
+  }
+}
