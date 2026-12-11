@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.mockito.Mockito.mock
@@ -1792,10 +1793,35 @@ class OrderServiceTest {
         )
         whenever(repo.findById(order.id)).thenReturn(Optional.of(order))
         whenever(repo.save(order)).thenReturn(order)
-        val mockUserCohort = UserCohort(Cohort.PRISON)
+        val mockUserCohort = UserCohort(Cohort.PROBATION)
         whenever(userCohortService.getUserCohort(authentication)).thenReturn(mockUserCohort)
         whenever(userCohortService.matchesNotifyingOrg(mockUserCohort.cohort, "PRISON")).thenReturn(true)
         whenever(fmsService.getLatestOrderVersion(order)).thenReturn(mockVersion)
+      }
+
+      @ParameterizedTest
+      @CsvSource("PRISON,PRISON", "PROBATION,PROBATION", "PROBATION,YCS", "OTHER,PRISON")
+      fun `It does not retrieve FMS data unless a probation user changes a prison order`(
+        cohort: Cohort,
+        notifyingOrganisation: String,
+      ) {
+        order.interestedParties = order.interestedParties!!.copy(notifyingOrganisation = notifyingOrganisation)
+        whenever(userCohortService.getUserCohort(authentication)).thenReturn(UserCohort(cohort))
+
+        service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+        verify(fmsService, never()).getLatestOrderVersion(order)
+        assertThat(order.versions.last().deviceWearer?.firstName).isNotEqualTo("FMS")
+      }
+
+      @Test
+      fun `It does not retrieve FMS data for an order without interested parties`() {
+        order.interestedParties = null
+        whenever(userCohortService.getUserCohort(authentication)).thenReturn(UserCohort(Cohort.PROBATION))
+
+        service.createVersion(order.id, authentication, RequestType.VARIATION)
+
+        verify(fmsService, never()).getLatestOrderVersion(order)
       }
 
       @Test
@@ -1976,6 +2002,7 @@ class OrderServiceTest {
       val sourceVersion = source.getCurrentVersion()
       whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
       whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+      whenever(userCohortService.getUserCohort(authentication)).thenReturn(UserCohort(Cohort.PROBATION))
       whenever(fmsService.getLatestOrderVersion(source)).thenReturn(sourceVersion.copy(cvlLicenceApproval = null))
 
       val result = service.amendOrder(source.id, authentication)
@@ -1987,6 +2014,29 @@ class OrderServiceTest {
       } else {
         verify(fmsService, never()).getLatestOrderVersion(source)
       }
+    }
+
+    @ParameterizedTest
+    @CsvSource("PRISON,PRISON", "PROBATION,YCS", "OTHER,PRISON")
+    fun `amendOrder keeps the stored version unless a probation user amends a prison order`(
+      cohort: Cohort,
+      notifyingOrganisation: String,
+    ) {
+      val source = TestUtilities.createReadyToSubmitOrder(
+        status = OrderStatus.SUBMITTED,
+        username = "mockUser",
+        startDate = ZonedDateTime.now().minusDays(1),
+        notifyingOrganisation = notifyingOrganisation,
+      )
+      whenever(repo.findById(source.id)).thenReturn(Optional.of(source))
+      whenever(repo.save(any<Order>())).thenAnswer { it.getArgument<Order>(0) }
+      whenever(userCohortService.getUserCohort(authentication)).thenReturn(UserCohort(cohort))
+
+      val result = service.amendOrder(source.id, authentication)
+
+      verify(fmsService, never()).getLatestOrderVersion(source)
+      assertThat(result.outcome).isEqualTo(ProcessingStatus.ACCEPTED)
+      assertThat(result.order.versions).hasSize(2)
     }
 
     @Test
