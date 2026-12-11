@@ -51,6 +51,7 @@ class FmsServiceTest {
   private lateinit var service: FmsService
   private lateinit var mockClient: FmsClient
   private lateinit var mockDocumentApiClient: DocumentApiClient
+  private lateinit var mockEnforcementZoneFileService: EnforcementZoneFileService
   private lateinit var objectMapper: ObjectMapper
   private lateinit var repo: FmsSubmissionResultRepository
   private lateinit var eventService: EventService
@@ -68,6 +69,7 @@ class FmsServiceTest {
   fun setUp() {
     mockClient = mock(FmsClient::class.java)
     mockDocumentApiClient = mock(DocumentApiClient::class.java)
+    mockEnforcementZoneFileService = mock(EnforcementZoneFileService::class.java)
     objectMapper = JsonMapper.builder()
       .configure(MapperFeature.DEFAULT_VIEW_INCLUSION, true)
       .build()
@@ -79,6 +81,7 @@ class FmsServiceTest {
       FmsService(
         mockClient,
         mockDocumentApiClient,
+        mockEnforcementZoneFileService,
         objectMapper,
         repo,
         true,
@@ -142,6 +145,7 @@ class FmsServiceTest {
     service = FmsService(
       mockClient,
       mockDocumentApiClient,
+      mockEnforcementZoneFileService,
       objectMapper,
       repo,
       true,
@@ -242,6 +246,7 @@ class FmsServiceTest {
       service = FmsService(
         mockClient,
         mockDocumentApiClient,
+        mockEnforcementZoneFileService,
         objectMapper,
         repo,
         true,

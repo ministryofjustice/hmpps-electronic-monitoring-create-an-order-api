@@ -32,6 +32,7 @@ import java.util.UUID
 class FmsService(
   val fmsClient: FmsClient,
   val documentApiClient: DocumentApiClient,
+  val enforcementZoneFileService: EnforcementZoneFileService,
   val objectMapper: ObjectMapper,
   val repo: FmsSubmissionResultRepository,
   @param:Value("\${toggle.common-platform.fms-integration.enabled:false}") val cpFmsIntegrationEnabled: Boolean,
@@ -44,6 +45,7 @@ class FmsService(
     this.objectMapper,
     this.fmsClient,
     this.documentApiClient,
+    this.enforcementZoneFileService,
     featureFlags,
   )
 
@@ -51,6 +53,7 @@ class FmsService(
     this.objectMapper,
     this.fmsClient,
     this.documentApiClient,
+    this.enforcementZoneFileService,
     featureFlags,
     repo,
     fmsOrderDetailsRepository,

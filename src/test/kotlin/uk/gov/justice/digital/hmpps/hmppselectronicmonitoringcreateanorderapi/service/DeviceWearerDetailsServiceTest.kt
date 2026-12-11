@@ -458,7 +458,7 @@ class DeviceWearerDetailsServiceTest {
     private val curfewCode = "0a370862-5426-49c1-b6d4-3d074d78a81a"
     private val licence = Licence(
       conditions = LicenceConditions(
-        ap = ConditionSet(additional = listOf(LicenceCondition(code = curfewCode, text = "Curfew"))),
+        ap = ConditionSet(additional = listOf(LicenceCondition(id = 1, code = curfewCode, text = "Curfew"))),
       ),
       licenceStartDate = Date(),
     )

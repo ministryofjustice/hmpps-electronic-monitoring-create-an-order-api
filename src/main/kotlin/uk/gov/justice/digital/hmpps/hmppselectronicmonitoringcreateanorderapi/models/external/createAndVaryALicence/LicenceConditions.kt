@@ -26,10 +26,11 @@ data class ConditionSet(
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class LicenceCondition(
-  val id: Long? = null,
+  val id: Long,
   val code: String? = null,
   val category: String? = null,
   val text: String? = null,
+  val hasImageUpload: Boolean = false,
   val type: String? = null,
   @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
   val endDate: Date? = null,

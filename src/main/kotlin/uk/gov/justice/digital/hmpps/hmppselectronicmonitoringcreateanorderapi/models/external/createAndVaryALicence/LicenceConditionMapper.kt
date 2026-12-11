@@ -7,6 +7,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
 import java.time.ZoneId
 import java.util.*
@@ -40,7 +41,7 @@ class LicenceConditionMapper {
     const val EXCLUSION_ZONE_TYPE = "EXCLUSION_ZONE"
   }
 
-  fun map(licence: Licence, versionId: UUID): List<MonitoringCondition> {
+  fun map(licence: Licence, versionId: UUID, licenceId: String): List<MonitoringCondition> {
     val additionalConditions = licence.conditions.ap?.additional.orEmpty()
     val result = mutableListOf<MonitoringCondition>()
     val electronicMonitoringParentCondition = additionalConditions
@@ -96,6 +97,12 @@ class LicenceConditionMapper {
                 description = item.text,
                 duration = "At all times (24/7).",
                 name = item.text,
+                // Set the ZoneId to be the condition id in cvl
+                // TODO: This might be a bad idea, I need to confirm this
+                zoneId = item.id.toInt(),
+                fileSource = if (item.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (item.hasImageUpload) "filename-${item.id}" else null,
               ),
             )
           }
@@ -111,6 +118,12 @@ class LicenceConditionMapper {
                 description = item.text,
                 duration = "At all times (24/7).",
                 name = item.text,
+                // Set the ZoneId to be the condition id in cvl
+                // TODO: This might be a bad idea, I need to confirm this
+                zoneId = item.id.toInt(),
+                fileSource = if (item.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (item.hasImageUpload) "filename-${item.id}" else null,
               ),
             )
           }

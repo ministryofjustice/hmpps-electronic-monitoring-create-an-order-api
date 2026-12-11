@@ -18,7 +18,11 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.test.context.ActiveProfiles
+import reactor.core.publisher.Flux
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.CreateAndVaryALicenceApiClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.IntegrationTestBase
@@ -242,6 +246,30 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
 
       assertNull(createAndVaryALicenceApiClient.getLicenceByCrn("X123456"))
       assertThat(warnings()).hasSize(1)
+    }
+
+    @Test
+    fun `it calls the image-upload endpoint and returns the file for the condition`() {
+      val expected = this::class.java.getResourceAsStream("/__files/image.jpeg")!!.use { it.readBytes() }
+
+      createAndVaryALicenceApi.stubGetImageUpload("1", "100", "image.jpeg")
+
+      val result: ResponseEntity<Flux<InputStreamResource>>? = createAndVaryALicenceApiClient.getImageUpload("1", "100")
+
+      createAndVaryALicenceApi.verify(
+        1,
+        getRequestedFor(urlPathEqualTo("/public/licences/1/conditions/100/image-upload")),
+      )
+
+      assertThat(result).isNotNull
+      assertThat(result!!.statusCode.is2xxSuccessful).isTrue()
+      assertThat(result.headers.contentType).isEqualTo(MediaType.IMAGE_JPEG)
+
+      val actual = result.body!!
+        .map { it.inputStream.use { s -> s.readBytes() } }
+        .blockFirst()
+
+      assertThat(actual).isEqualTo(expected)
     }
   }
 }

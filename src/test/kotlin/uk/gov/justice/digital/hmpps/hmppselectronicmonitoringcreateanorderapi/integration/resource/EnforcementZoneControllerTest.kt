@@ -15,10 +15,14 @@ import org.springframework.test.web.reactive.server.expectBodyList
 import org.springframework.web.reactive.function.BodyInserters
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.UpdateOrderIntegrationTestBase
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.UriTestCase
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.CreateAndVaryALicenceApiExtension.Companion.createAndVaryALicenceApi
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.HmppsDocumentManagementApiExtension.Companion.documentApi
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MonitoringConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.documentmanagement.DocumentUploadResponse
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.resource.validator.ValidationError
 import uk.gov.justice.hmpps.kotlin.common.ErrorResponse
 import java.time.LocalDate
@@ -26,6 +30,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.UUID
 
 class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
 
@@ -579,6 +584,92 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
       assertThat(updatedOrder.enforcementZoneConditions.first().endDate!!.toInstant()).isEqualTo(laterDate.toInstant())
       assertThat(updatedOrder.monitoringConditions!!.startDate!!.toInstant()).isEqualTo(earlierDate.toInstant())
       assertThat(updatedOrder.monitoringConditions.endDate!!.toInstant()).isEqualTo(laterDate.toInstant())
+    }
+  }
+
+  @Nested
+  @DisplayName("GET /api/orders/{orderId}/enforcementZone/{zoneId}/raw")
+  inner class DownloadEnforcementZoneFile {
+
+    private fun storedOrderWithZone(configure: EnforcementZoneConditions.() -> Unit = {}): Order {
+      val order = storedOrderWithNoMonitoringConditionDateWindow()
+      order.enforcementZoneConditions.add(
+        EnforcementZoneConditions(
+          versionId = order.getCurrentVersion().id,
+          zoneType = EnforcementZoneType.EXCLUSION,
+          startDate = mockStartDate,
+          zoneId = 5,
+        ).apply(configure),
+      )
+      return repo.save(order)
+    }
+
+    @Test
+    fun `it should return the image from CVL for a zone with a CVL file`() {
+      val expected = this::class.java.getResourceAsStream("/__files/image.jpeg")!!.use { it.readBytes() }
+      val order = storedOrderWithZone {
+        fileSource = FileSource.CVL
+        licenceId = "10"
+      }
+      createAndVaryALicenceApi.stubGetImageUpload("10", "5", "image.jpeg")
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}/enforcementZone/5/raw")
+        .headers(setAuthorisation(mockUser))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectHeader()
+        .contentType(MediaType.IMAGE_JPEG)
+        .expectBody(ByteArray::class.java)
+        .returnResult()
+
+      assertThat(result.responseBody).isEqualTo(expected)
+    }
+
+    @Test
+    fun `it should return the file from the document api for a zone without a file source`() {
+      val fileId = UUID.randomUUID()
+      val order = storedOrderWithZone {
+        this.fileId = fileId
+        fileName = "map.jpeg"
+      }
+      documentApi.stubGetDocument(fileId.toString())
+
+      webTestClient.get()
+        .uri("/api/orders/${order.id}/enforcementZone/5/raw")
+        .headers(setAuthorisation(mockUser))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectHeader()
+        .contentType(MediaType.IMAGE_JPEG)
+        .expectHeader()
+        .valueMatches("Content-Disposition", ".*map\\.jpeg.*")
+    }
+
+    @Test
+    fun `it should return not found when the zone has no file`() {
+      val order = storedOrderWithZone()
+
+      webTestClient.get()
+        .uri("/api/orders/${order.id}/enforcementZone/5/raw")
+        .headers(setAuthorisation(mockUser))
+        .exchange()
+        .expectStatus()
+        .isNotFound
+    }
+
+    @Test
+    fun `it should return not found when the zone does not exist`() {
+      val order = createOrder()
+
+      webTestClient.get()
+        .uri("/api/orders/${order.id}/enforcementZone/99/raw")
+        .headers(setAuthorisation(mockUser))
+        .exchange()
+        .expectStatus()
+        .isNotFound
     }
   }
 

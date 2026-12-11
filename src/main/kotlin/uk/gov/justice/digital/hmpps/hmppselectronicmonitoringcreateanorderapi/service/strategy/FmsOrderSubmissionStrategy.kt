@@ -5,6 +5,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.cl
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.FmsClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.config.FeatureFlags
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AdditionalDocument
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Result
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DocumentType
@@ -16,12 +17,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsMonitoringOrderSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsSubmissionStrategyKind
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.EnforcementZoneFileService
 import java.util.*
 
 class FmsOrderSubmissionStrategy(
   objectMapper: ObjectMapper,
   val fmsClient: FmsClient,
   val documentApiClient: DocumentApiClient,
+  val enforcementZoneFileService: EnforcementZoneFileService,
   private val featureFlags: FeatureFlags,
 ) : FmsSubmissionStrategyBase(objectMapper, featureFlags) {
 
@@ -91,26 +94,49 @@ class FmsOrderSubmissionStrategy(
     }
   }
 
-  private fun createAttachments(order: Order, deviceWearerId: String): List<FmsAttachmentSubmissionResult> {
-    val documents = order.additionalDocuments.toMutableList()
+  private fun createZoneAttachment(
+    zone: EnforcementZoneConditions,
+    deviceWearerId: String,
+  ): FmsAttachmentSubmissionResult {
+    val attachmentId = (zone.fileId ?: zone.id).toString()
+    val fileType = DocumentType.ENFORCEMENT_ZONE_MAP.toString()
+    try {
+      val file = enforcementZoneFileService.getFile(zone)
+      val result = fmsClient.createAttachment(
+        fileName = file.fileName!!,
+        caseId = deviceWearerId,
+        file = file.content,
+        documentType = fileType,
+        orderRequestType = RequestType.REQUEST,
+      )
 
-    if (order.enforcementZoneConditions.isNotEmpty()) {
-      documents.addAll(
-        order.enforcementZoneConditions.filter {
-          it.fileId !== null && it.fileName !== null
-        }.map {
-          AdditionalDocument(
-            id = it.fileId!!,
-            versionId = order.getCurrentVersion().id,
-            fileType = DocumentType.ENFORCEMENT_ZONE_MAP,
-            fileName = it.fileName!!,
-            documentId = it.fileId!!,
-          )
-        },
+      return FmsAttachmentSubmissionResult(
+        status = SubmissionStatus.SUCCESS,
+        sysId = result.result.sysId,
+        fileType = fileType,
+        attachmentId = attachmentId,
+      )
+    } catch (e: Exception) {
+      var error = e.message ?: ""
+      if (error.length > 4950) {
+        error = error.substring(0, 4950)
+      }
+      return FmsAttachmentSubmissionResult(
+        status = SubmissionStatus.FAILURE,
+        fileType = fileType,
+        attachmentId = attachmentId,
+        error = Exception("Failed to submit FMS Attachment: $error", e).toString(),
       )
     }
+  }
 
-    return documents.map { this.createAttachment(it, deviceWearerId) }
+  private fun createAttachments(order: Order, deviceWearerId: String): List<FmsAttachmentSubmissionResult> {
+    val documentResults = order.additionalDocuments.map { this.createAttachment(it, deviceWearerId) }
+    val zoneResults = order.enforcementZoneConditions
+      .filter { enforcementZoneFileService.hasFile(it) }
+      .map { this.createZoneAttachment(it, deviceWearerId) }
+
+    return documentResults + zoneResults
   }
 
   private fun createDeviceWearer(order: Order, orderSource: FmsOrderSource): FmsDeviceWearerSubmissionResult {

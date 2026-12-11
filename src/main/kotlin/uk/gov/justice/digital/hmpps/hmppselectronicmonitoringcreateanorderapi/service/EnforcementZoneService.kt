@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.DocumentApiClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.ZoneFile
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.documentmanagement.DocumentMetadata
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateEnforcementZoneDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DocumentType
@@ -14,7 +15,18 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.va
 import java.util.*
 
 @Service
-class EnforcementZoneService(val webClient: DocumentApiClient) : OrderSectionServiceBase() {
+class EnforcementZoneService(
+  val webClient: DocumentApiClient,
+  private val enforcementZoneFileService: EnforcementZoneFileService,
+) : OrderSectionServiceBase() {
+
+  fun getEnforcementZoneFile(orderId: UUID, username: String, zoneId: Int): ZoneFile {
+    val order = findCohortOrder(orderId, username)
+    val zone = order.enforcementZoneConditions.firstOrNull { it.zoneId == zoneId }
+      ?: throw EntityNotFoundException("Enforcement zone with $zoneId does not exist in order with id $orderId")
+
+    return enforcementZoneFileService.getFile(zone)
+  }
 
   fun updateEnforcementZone(orderId: UUID, username: String, updateRecord: UpdateEnforcementZoneDto) {
     val order = findEditableOrder(orderId, username)

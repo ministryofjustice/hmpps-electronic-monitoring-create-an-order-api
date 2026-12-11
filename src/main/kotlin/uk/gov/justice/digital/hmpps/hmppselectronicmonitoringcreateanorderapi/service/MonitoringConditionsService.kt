@@ -77,7 +77,7 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
     val zones = conditions.filterIsInstance<EnforcementZoneConditions>()
     order.enforcementZoneConditions.clear()
     zones.forEachIndexed { index, zone ->
-      zone.zoneId = index
+//      zone.zoneId = index
       order.enforcementZoneConditions.add(zone)
     }
     parent.exclusionZone = true

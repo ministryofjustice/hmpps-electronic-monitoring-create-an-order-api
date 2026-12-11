@@ -5,6 +5,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.cl
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.FmsClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.config.FeatureFlags
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AdditionalDocument
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Result
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
@@ -24,12 +25,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.compareTo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.EnforcementZoneFileService
 import java.util.*
 
 class FmsVariationSubmissionStrategy(
   objectMapper: ObjectMapper,
   val fmsClient: FmsClient,
   val documentApiClient: DocumentApiClient,
+  val enforcementZoneFileService: EnforcementZoneFileService,
   private val featureFlags: FeatureFlags,
   val repo: FmsSubmissionResultRepository,
   private val fmsOrderDetailsRepository: FmsOrderDetailsRepository,
@@ -95,26 +98,43 @@ class FmsVariationSubmissionStrategy(
     }
   }
 
-  private fun createAttachments(order: Order, deviceWearerId: String): List<FmsAttachmentSubmissionResult> {
-    val documents = order.additionalDocuments.toMutableList()
+  private fun createZoneAttachment(
+    zone: EnforcementZoneConditions,
+    deviceWearerId: String,
+  ): FmsAttachmentSubmissionResult {
+    val attachmentId = (zone.fileId ?: zone.id).toString()
+    val fileType = DocumentType.ENFORCEMENT_ZONE_MAP.toString()
+    try {
+      val file = enforcementZoneFileService.getFile(zone)
+      val result = fmsClient.createAttachment(
+        fileName = file.fileName!!,
+        caseId = deviceWearerId,
+        file = file.content,
+        documentType = fileType,
+        orderRequestType = RequestType.VARIATION,
+      )
 
-    if (order.enforcementZoneConditions.isNotEmpty()) {
-      documents.addAll(
-        order.enforcementZoneConditions.filter {
-          it.fileId !== null && it.fileName !== null
-        }.map {
-          AdditionalDocument(
-            id = it.fileId!!,
-            versionId = order.getCurrentVersion().id,
-            fileType = DocumentType.ENFORCEMENT_ZONE_MAP,
-            fileName = it.fileName!!,
-            documentId = it.fileId!!,
-          )
-        },
+      return FmsAttachmentSubmissionResult(
+        status = SubmissionStatus.SUCCESS,
+        sysId = result.result.sysId,
+        fileType = fileType,
+        attachmentId = attachmentId,
+      )
+    } catch (e: Exception) {
+      return FmsAttachmentSubmissionResult(
+        status = SubmissionStatus.FAILURE,
+        error = Exception("Failed to submit FMS Attachment", e).toString(),
       )
     }
+  }
 
-    return documents.map { this.createAttachment(it, deviceWearerId) }
+  private fun createAttachments(order: Order, deviceWearerId: String): List<FmsAttachmentSubmissionResult> {
+    val documentResults = order.additionalDocuments.map { this.createAttachment(it, deviceWearerId) }
+    val zoneResults = order.enforcementZoneConditions
+      .filter { enforcementZoneFileService.hasFile(it) }
+      .map { this.createZoneAttachment(it, deviceWearerId) }
+
+    return documentResults + zoneResults
   }
 
   private fun updateDeviceWearer(order: Order, orderSource: FmsOrderSource): FmsDeviceWearerSubmissionResult {
