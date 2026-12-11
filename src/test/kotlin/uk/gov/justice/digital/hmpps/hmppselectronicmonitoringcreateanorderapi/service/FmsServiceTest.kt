@@ -339,15 +339,9 @@ class FmsServiceTest {
       assertThat(result).isNull()
       assertThat((result ?: mockOrder.getCurrentVersion()).monitoringConditionsAlcohol).isNotNull()
       verify(fmsOrderDetailsRepository, never()).save(any())
-      verify(eventService).recordEvent(
-        eq("Failed to retrieve linked dual tag order from FMS: $linkedCaseId"),
-        eq(
-          mapOf(
-            "error" to errorMessage,
-            "caseId" to mockCaseId,
-            "linkedDualTagCase" to linkedCaseId,
-          ),
-        ),
+      verify(eventService).recordDiagnosticEvent(
+        eq("FMS_Latest_Order_Version_Fallback"),
+        eq(mapOf("lookup" to "linked_dual_tag", "outcome" to "fallback")),
         any(),
       )
     }
@@ -545,16 +539,11 @@ class FmsServiceTest {
       )
       whenever(repo.getReferenceById(mockFmsResultId)).thenReturn(mockFmsResponse)
       whenever(mockClient.getLatestOrderDetails(mockCaseId)).thenThrow(CreateSercoEntityException(errorMessage))
-      service.getLatestOrderVersion(mockOrder)
+      assertThat(service.getLatestOrderVersion(mockOrder)).isNull()
       verify(fmsOrderDetailsRepository, never()).save(any())
-      verify(eventService).recordEvent(
-        eq("Failed to retrieve latest order from FMS: $mockCaseId"),
-        eq(
-          mapOf(
-            "error" to errorMessage,
-            "caseId" to mockCaseId,
-          ),
-        ),
+      verify(eventService).recordDiagnosticEvent(
+        eq("FMS_Latest_Order_Version_Fallback"),
+        eq(mapOf("lookup" to "primary", "outcome" to "fallback")),
         any(),
       )
     }

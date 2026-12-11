@@ -10,6 +10,7 @@ import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
 import reactor.core.publisher.Mono
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.DependencyCallTelemetry.Dependency
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.CreateSercoEntityException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.CaseState
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FmsOrderSource
@@ -22,16 +23,30 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import java.util.*
 
 @Service
-class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAuthClient: FmsAuthClient) {
+class FmsClient(
+  @Value("\${services.serco.url}") url: String,
+  private val fmsAuthClient: FmsAuthClient,
+  private val callTelemetry: DependencyCallTelemetry,
+) {
 
   private val webClient: WebClient = WebClient.builder().baseUrl(url).build()
+
+  private fun <T> observeCall(operation: String, call: DependencyCallTelemetry.Observation.(String) -> T): T {
+    val token = fmsAuthClient.getClientToken()
+    return callTelemetry.observe(Dependency.FMS, operation) { call(token) }
+  }
 
   private fun resolvePath(orderSource: FmsOrderSource, cemoPath: String, commonPlatformPath: String): String =
     if (orderSource == FmsOrderSource.CEMO) cemoPath else commonPlatformPath
 
-  private fun postFmsRequest(path: String, payload: String, orderId: UUID, errorContext: String): FmsResponse {
-    val token = fmsAuthClient.getClientToken()
-    return webClient.post().uri(path)
+  private fun postFmsRequest(
+    path: String,
+    payload: String,
+    orderId: UUID,
+    operation: String,
+    errorContext: String,
+  ): FmsResponse = observeCall(operation) { token ->
+    webClient.post().uri(path)
       .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
       .contentType(MediaType.APPLICATION_JSON)
       .bodyValue(payload)
@@ -39,6 +54,7 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       .onStatus(
         { t -> t.isError },
         {
+          httpError(it.statusCode())
           it.bodyToMono<FmsErrorResponse>().flatMap { error ->
             Mono.error(
               CreateSercoEntityException(
@@ -50,7 +66,8 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       )
       .bodyToMono(FmsResponse::class.java)
       .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }
-      .block()!!
+      .blockObserved()!!
+      .also { if (it.result.isEmpty()) responseError() }
   }
 
   fun createDeviceWearer(deviceWearerPayload: String, orderId: UUID, orderSource: FmsOrderSource): FmsResponse {
@@ -64,7 +81,8 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       path,
       deviceWearerPayload,
       orderId,
-      "creating FMS Device Wearer",
+      operation = "create_device_wearer",
+      errorContext = "creating FMS Device Wearer",
     )
   }
 
@@ -79,6 +97,7 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       path,
       orderPayload,
       orderId,
+      operation = "create_monitoring_order",
       errorContext = "creating FMS Monitoring Order",
     )
   }
@@ -94,6 +113,7 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       path,
       deviceWearerPayload,
       orderId,
+      operation = "update_device_wearer",
       errorContext = "updating FMS Device Wearer",
     )
   }
@@ -109,6 +129,7 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       path,
       orderPayload,
       orderId,
+      operation = "update_monitoring_order",
       errorContext = "updating FMS Monitoring Order",
     )
   }
@@ -119,14 +140,13 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
     file: InputStreamResource,
     documentType: String,
     orderRequestType: RequestType,
-  ): FmsAttachmentResponse {
-    val token = fmsAuthClient.getClientToken()
+  ): FmsAttachmentResponse = observeCall("create_attachment") { token ->
     var tableName = "x_serg2_ems_csm_sr_mo_new"
     if (orderRequestType === RequestType.VARIATION) {
       tableName = "x_serg2_ems_csm_sr_mo_existing"
     }
 
-    val result = webClient.post()
+    webClient.post()
       .uri { uriBuilder ->
         uriBuilder
           .path("/now/v1/attachment_csm/file")
@@ -142,6 +162,7 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       .onStatus(
         { t -> t.isError },
         {
+          httpError(it.statusCode())
           it.bodyToMono(FmsErrorResponse::class.java).flatMap { error ->
             Mono.error(
               CreateSercoEntityException(
@@ -153,18 +174,16 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
       )
       .bodyToMono<FmsAttachmentResponse>()
       .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }
-      .block()!!
-    return result
+      .blockObserved()!!
   }
 
-  fun getState(caseId: String): CaseState {
-    val token = fmsAuthClient.getClientToken()
-
-    return webClient.get().uri("/now/table/x_serg2_ems_csm_case/$caseId?sysparm_fields=state")
+  fun getState(caseId: String): CaseState = observeCall("get_case_state") { token ->
+    webClient.get().uri("/now/table/x_serg2_ems_csm_case/$caseId?sysparm_fields=state")
       .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
       .exchangeToMono { response ->
         when {
           response.statusCode().isError -> {
+            httpError(response.statusCode())
             Mono.just(CaseState.UNKNOWN)
           }
 
@@ -176,15 +195,15 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
           }
         }
       }
-      .block()!!
+      .blockObserved()!!
   }
 
-  fun getLatestOrderDetails(caseId: String): FmsRetrieveDWandMO {
-    val token = fmsAuthClient.getClientToken()
-    return webClient.get()
+  fun getLatestOrderDetails(caseId: String): FmsRetrieveDWandMO = observeCall("retrieve_order_details") { token ->
+    webClient.get()
       .uri("/x_seem_cemo/monitoring_order/retrieveDWandMO?u_case_id=$caseId")
       .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
       .exchangeToMono { response ->
+        if (response.statusCode().isError) httpError(response.statusCode())
         when (response.statusCode().value()) {
           400 -> {
             response.bodyToMono<String>()
@@ -227,8 +246,9 @@ class FmsClient(@Value("\${services.serco.url}") url: String, private val fmsAut
           }
         }
       }
-      .block()!!.result.firstOrNull()?.payload ?: throw CreateSercoEntityException(
-      "No payload returned for caseId=$caseId",
-    )
+      .blockObserved()!!.result.firstOrNull()?.payload ?: run {
+      responseError()
+      throw CreateSercoEntityException("No payload returned for caseId=$caseId")
+    }
   }
 }
