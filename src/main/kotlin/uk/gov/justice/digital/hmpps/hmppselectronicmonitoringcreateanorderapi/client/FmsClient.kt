@@ -67,6 +67,7 @@ class FmsClient(
       .bodyToMono(FmsResponse::class.java)
       .onErrorResume(WebClientResponseException::class.java) { Mono.empty() }
       .blockObserved()!!
+      .also { if (it.result.isEmpty()) responseError() }
   }
 
   fun createDeviceWearer(deviceWearerPayload: String, orderId: UUID, orderSource: FmsOrderSource): FmsResponse {

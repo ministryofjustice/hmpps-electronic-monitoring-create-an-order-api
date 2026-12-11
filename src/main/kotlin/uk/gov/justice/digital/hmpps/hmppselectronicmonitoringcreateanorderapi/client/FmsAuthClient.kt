@@ -1,6 +1,8 @@
 package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client
 
 import org.apache.tomcat.util.json.JSONParser
+import org.apache.tomcat.util.json.ParseException
+import org.apache.tomcat.util.json.TokenMgrError
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
@@ -51,6 +53,14 @@ class FmsAuthClient(
         .bodyToMono(String::class.java)
         .blockObserved()
 
-    JSONParser(response).parseObject()["access_token"].toString()
+    try {
+      JSONParser(response).parseObject()["access_token"].toString()
+    } catch (ex: ParseException) {
+      responseError()
+      throw ex
+    } catch (error: TokenMgrError) {
+      responseError()
+      throw error
+    }
   }
 }
