@@ -1,0 +1,254 @@
+{
+  "id": 1,
+  "kind": "CRD",
+  "licenceType": "AP",
+  "policyVersion": "V4_0",
+  "version": "1.0",
+  "statusCode": "ACTIVE",
+  "prisonNumber": "ABC1234",
+  "bookingId": 1,
+  "crn": "ABC9876",
+  "approvedByUsername": null,
+  "approvedDateTime": null,
+  "createdByUsername": "TEST",
+  "createdDateTime": "2026-09-22T15:24:32",
+  "updatedByUsername": "TEST",
+  "updatedDateTime": "2026-09-22T16:48:14",
+  "licenceStartDate": "2030-09-20",
+  "isInPssPeriod": false,
+  "conditions": {
+    "AP": {
+      "standard": [
+        {
+          "code": "9ce9d594-e346-4785-9642-c87e764bee37",
+          "text": "Behave well in a way that supports the purpose of you being on licence, and do not commit any crime."
+        },
+        {
+          "code": "e670ac69-eda2-4b04-a0a1-a3c8492fe1e6",
+          "text": "Get permission from your supervising officer to stay at an address and if you want to stay somewhere else for one or more nights."
+        },
+        {
+          "code": "3361683a-504a-4357-ae22-6aa01b370b4a",
+          "text": "Keep in touch and meet with your supervising officer in the way they tell you to. This includes meeting them where you live."
+        },
+        {
+          "code": "78A5F860-4791-48F2-B707-D6D4413850EE",
+          "text": "Tell your supervising officer about any names you use that are different to the names on this licence."
+        },
+        {
+          "code": "6FA6E492-F0AB-4E76-B868-63813DB44696",
+          "text": "Inform your supervising officer if your contact details change. For example, your phone number or email address."
+        },
+        {
+          "code": "88069445-08cb-4f16-915f-5a162d085c26",
+          "text": "Tell your supervising officer about any new work, or a type of work, you want to do. Get their approval before you start this work."
+        },
+        {
+          "code": "7d416906-0e94-4fde-ae86-8339d339ccb7",
+          "text": "Get permission from your supervising officer if you want to leave the United Kingdom, Isle of Man or the Channel Islands. This does not apply if you are being deported or removed for immigration purposes."
+        },
+        {
+          "code": "21E5216D-C601-4282-A221-697834D0C7C4",
+          "text": "Get permission from your supervising officer if you want to apply for a new passport. If requested, tell your supervising officer about any passports you have already."
+        }
+      ],
+      "additional": [
+        {
+          "id": 260,
+          "category": "Residence at a specific place",
+          "code": "5db26ab3-9b6f-4bee-b2aa-53aa3f3be7dd",
+          "text": "You must reside overnight within London probation region while of no fixed abode, unless otherwise approved by your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 261,
+          "category": "Restriction of residency",
+          "code": "fce34fb2-02f4-4eb0-9b8d-d091e11451fa",
+          "text": "Not to reside (not even to stay for one night) in the same household as any male child under the age of 18 without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 262,
+          "category": "Contact with a person",
+          "code": "4858cd8b-bca6-4f11-b6ee-439e27216d7d",
+          "text": "Not to seek to approach or communicate with Victim Name without the prior approval of your supervising officer and / or Leeds Social Dept.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 263,
+          "category": "Contact with a person",
+          "code": "355700a9-6184-40c0-9759-0dfed1994e1e",
+          "text": "Not to contact or associate with Test Offender1, Test Offender2 or Test Offender3 without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 264,
+          "category": "Programmes or activities",
+          "code": "df3f08a8-4ae0-41fe-b3bc-d0be1fd2d8aa",
+          "text": "To comply with any requirements specified by your supervising officer for the purpose of ensuring that you address your sexual offending, violent offending, gambling, prolific offending and offending behaviour.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 265,
+          "category": "Programmes or activities",
+          "code": "625feb82-a5ab-4490-82e9-241218f775c5",
+          "text": "To comply with any requirements specified by your supervising officer to register and engage with housing, benefits, early help, children's services, your support networks and an education provider.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 266,
+          "category": "Items and documents",
+          "code": "2d67f68a-8adf-47a9-a68d-a6fc9f2c4556",
+          "text": "Not to delete the usage history on any internet enabled device, computer, mobile phone or digital camera used and to allow such items to be inspected as requested. Such inspection may include removal of the device for inspection and the installation of monitoring software.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 267,
+          "category": "Disclosure of information",
+          "code": "8686a815-b7f0-43b6-9886-f01df6a48773",
+          "text": "Provide your supervising officer with the details of any bank accounts, credit cards and crypto currency accounts or wallets to which you have access or control over, including those held by a third party. You must also notify your supervising officer when you have access or control over any new accounts/wallets, and provide the details.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 300,
+          "category": "Freedom of movement",
+          "code": "0f9a20f4-35c7-4c77-8af8-f200f153fa11",
+          "text": "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+          "description": "Test location2",
+          "hasImageUpload": true,
+          "type": "IMAGE_UPLOAD"
+        },
+        {
+          "id": 301,
+          "category": "Freedom of movement",
+          "code": "0f9a20f4-35c7-4c77-8af8-f200f153fa11",
+          "text": "Not to enter the area as defined by the attached map without the prior approval of your supervising officer.",
+          "description": null,
+          "hasImageUpload": true,
+          "type": "IMAGE_UPLOAD"
+        },
+        {
+          "id": 283,
+          "category": "Freedom of movement",
+          "code": "42f71b40-84cd-446d-8647-f00bbb6c079c",
+          "text": "Not to enter Test Premises2 38, Apartment 93, NCL, TE 8ST without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 269,
+          "category": "Freedom of movement",
+          "code": "42f71b40-84cd-446d-8647-f00bbb6c079c",
+          "text": "Not to enter Test Premises 38 Adelaide, Apartment 93,, Test, TE2 8ST without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 270,
+          "category": "Freedom of movement",
+          "code": "c4a17002-88a3-43b4-b3f7-82ff476cb217",
+          "text": "Not to enter or remain in sight of any play area, swimming pool, etc without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 271,
+          "category": "Freedom of movement",
+          "code": "3f96ac05-ef71-43e3-ac07-1219aa26b5f3",
+          "text": "Not to attend Test Pub at any time without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 272,
+          "category": "Supervision in the community",
+          "code": "2027ae19-04a2-4fa6-8d1b-a62dffba2e62",
+          "text": "Report to staff at Mr Test at 07:01 am Mon and Sat, unless otherwise authorised by your supervising officer. This condition will be reviewed by your supervising officer on a weekly basis and may be amended or removed if it is felt that the level of risk you present has reduced appropriately.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 273,
+          "category": "Restriction of conduct or acts",
+          "code": "3b6b7c4f-6c06-438f-97a4-03c4167484dc",
+          "text": "Request permission from your supervising officer before you upload, add, modify or stream any material on any site or app related to social networking, video sharing, online chat-rooms or podcasts.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 274,
+          "category": "Restriction of specified conduct or specified acts",
+          "code": "d523d711-9975-4a9a-a37e-a17bd611140f",
+          "text": "Not to use RE, Yamaha at any time  at any location without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 275,
+          "category": "Extremism",
+          "code": "e0421c22-1be7-4d06-aba7-3c17822b0c1c",
+          "text": "Not to have in your possession any printed or electronically recorded material or handwritten notes which contain encoded information or that promote the destruction of or hatred for any religious or ethnic group or that celebrates, justifies or promotes acts of violence, or that contain information about military or paramilitary technology, weapons, techniques or tactics without the prior approval of your supervising officer.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 276,
+          "category": "Polygraph",
+          "code": "1dc7ee29-df47-48a8-90b6-69e286692d8a",
+          "text": "You must have polygraph tests and follow the instructions of the person doing them. You must not try to stop or disrupt the test.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 277,
+          "category": "Drug, alcohol and solvent abuse",
+          "code": "f1d2888b-be86-4732-8874-44cb867865c2",
+          "text": "Attend a location, as directed by your supervising officer, to address your dependency on, or propensity to misuse, a controlled drug, alcohol and solvents.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 278,
+          "category": "Electronic monitoring",
+          "code": "fd129172-bdd3-4d97-a4a0-efd7b47a49d4",
+          "text": "You must agree to have an electronic monitoring tag put on you. You must also keep the tag charged and allow equipment needed for it to work to be installed at your home. Report any issues with this equipment or tag to your supervising officer immediately and do not tamper with it. Your electronic monitoring tag will be checking that you do not go to areas you must not enter (exclusion zones), that you do not leave areas you must stay in (restriction zones), that you comply with your curfew, that you do not drink any alcohol, that you attend appointments, your alcohol consumption and your location until Wednesday 25 December 2030.",
+          "endDate": "2030-12-25",
+          "restrictions": [
+            "EXCLUSION_ZONE",
+            "RESTRICTION_ZONE",
+            "CURFEW",
+            "ALCOHOL_ABSTINENCE",
+            "ATTENDANCE_AT_APPOINTMENTS",
+            "ALCOHOL_MONITORING",
+            "LOCATION_MONITORING"
+          ],
+          "type": "ELECTRONIC_MONITORING_WITH_RESTRICTIONS"
+        },
+        {
+          "id": 279,
+          "category": "Electronic monitoring",
+          "code": "524f2fd6-ad53-47dd-8edc-2161d3dd2ed4",
+          "text": "You will be subject to trail monitoring. Your whereabouts will be electronically monitored by GPS Satellite Tagging, ending on Wednesday 31 December 2031, and you must cooperate with the monitoring as directed by your supervising officer unless otherwise authorised by your supervising officer.",
+          "endDate": "2031-12-31",
+          "type": "ELECTRONIC_MONITORING"
+        },
+        {
+          "id": 280,
+          "category": "Terrorist personal search",
+          "code": "9678FD9E-F80D-423A-A6FB-B79909094887",
+          "text": "You must let the police search you if they ask. You must also let them search a vehicle you are with, like a car or a motorbike.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 281,
+          "category": "Serious organised crime",
+          "code": "001328d0-d8bb-48ca-9f99-9c305081d0a2",
+          "text": "Provide your supervising officer with details of any assets, property or possessions worth over £501.",
+          "type": "STANDARD"
+        },
+        {
+          "id": 282,
+          "category": "Serious organised crime",
+          "code": "a9ef7376-2ab6-4490-a568-a275f4f649ab",
+          "text": "Provide your supervising officer with copies of your payslips, bank statements and details of all forms of income upon their request and no less than once a month.",
+          "type": "STANDARD"
+        }
+      ],
+      "bespoke": []
+    },
+    "PSS": {
+      "standard": [],
+      "additional": []
+    }
+  }
+}
