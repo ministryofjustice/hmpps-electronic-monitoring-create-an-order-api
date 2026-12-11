@@ -69,8 +69,16 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
       parent.trail = true
     }
 
-    conditions.filterIsInstance<AlcoholMonitoringConditions>().firstOrNull()?.let { imported ->
-      order.monitoringConditionsAlcohol = imported
+    val alcoholMonitoringConditions = conditions.filterIsInstance<AlcoholMonitoringConditions>()
+    if (alcoholMonitoringConditions.size <= 1) {
+      alcoholMonitoringConditions.firstOrNull()?.let { imported ->
+        order.monitoringConditionsAlcohol = imported
+        parent.alcohol = true
+      }
+    } else {
+      // If more than 1 monitoring condition has been captured from cvl, this is incorrect as only one can be monitored.
+      // Storing 1 empty condition so the user knows monitoring is required but can check which type themselves.
+      order.monitoringConditionsAlcohol = AlcoholMonitoringConditions(versionId = order.versionId)
       parent.alcohol = true
     }
 

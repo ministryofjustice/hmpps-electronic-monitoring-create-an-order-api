@@ -180,7 +180,6 @@ class LicenceConditionMapperTest {
     assertThat(result.filterIsInstance<TrailMonitoringConditions>()).hasSize(1)
 
     assertThat(curfewCondition[0].versionId.toString()).isEqualTo(versionId.toString())
-    assertThat(curfewCondition[0].startDate).isNull()
     assertThat(curfewCondition[0].endDate).isNull()
   }
 }

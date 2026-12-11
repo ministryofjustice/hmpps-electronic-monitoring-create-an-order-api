@@ -529,7 +529,7 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
   }
 
   @Test
-  fun `applyImportedConditions uses the first alcohol condition when several are supplied`() {
+  fun `applyImportedConditions stores just one empty alcohol monitoring condition when two are supplied`() {
     service.applyImportedConditions(
       mockOrder,
       listOf(
@@ -544,8 +544,10 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       ),
     )
 
-    assertThat(mockOrder.monitoringConditionsAlcohol?.monitoringType).isEqualTo(AlcoholMonitoringType.ALCOHOL_LEVEL)
     assertThat(mockOrder.monitoringConditions?.alcohol).isTrue()
+    assertThat(mockOrder.monitoringConditionsAlcohol?.monitoringType).isNull()
+    assertThat(mockOrder.monitoringConditionsAlcohol?.startDate).isNull()
+    assertThat(mockOrder.monitoringConditionsAlcohol?.endDate).isNull()
   }
 
   @Test

@@ -29,7 +29,7 @@ data class LicenceCondition(
   val id: Long? = null,
   val code: String? = null,
   val category: String? = null,
-  val text: String? = null,
+  val text: String,
   val type: String? = null,
   @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
   val endDate: Date? = null,
