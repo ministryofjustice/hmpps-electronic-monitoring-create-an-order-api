@@ -23,6 +23,9 @@ class LicenceConditionMapperTest {
   private val licenceConditionsWithoutEM =
     this::class.java.getResource("/fixtures/cvl/licenceConditionsWithoutEM.json")!!.readText()
 
+  private val licenceConditionsMissing =
+    this::class.java.getResource("/fixtures/cvl/licenceConditionsMissing.json")!!.readText()
+
   private val versionId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000")
 
   @Test
@@ -163,5 +166,21 @@ class LicenceConditionMapperTest {
     val result = LicenceConditionMapper().map(licence, versionId)
 
     assertThat(result).hasSize(0)
+  }
+
+  @Test
+  fun `adds empty curfew condition when listed in restrictions but missing from licence`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMissing)
+
+    val result = LicenceConditionMapper().map(licence, versionId)
+
+    val curfewCondition = result.filterIsInstance<CurfewConditions>()
+
+    assertThat(curfewCondition).hasSize(1)
+    assertThat(result.filterIsInstance<TrailMonitoringConditions>()).hasSize(1)
+
+    assertThat(curfewCondition[0].versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(curfewCondition[0].startDate).isNull()
+    assertThat(curfewCondition[0].endDate).isNull()
   }
 }
