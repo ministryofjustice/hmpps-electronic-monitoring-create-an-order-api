@@ -236,7 +236,7 @@ class OrderService(
     dateOfBirth?.toLocalDate()?.atStartOfDay(ZoneOffset.UTC)
 
   // Future-dated orders keep our stored form; EMS data is only used once monitoring has started.
-  private fun getRetrievedOrderVersion(order: Order): OrderVersion? {
+  private fun getRetrievedOrderVersion(order: Order, token: JwtAuthenticationToken): OrderVersion? {
     val currentVersion = order.getCurrentVersion()
     val isInProgressVariation = currentVersion.status == OrderStatus.IN_PROGRESS &&
       currentVersion.type in RequestType.VARIATION_TYPES
@@ -249,6 +249,13 @@ class OrderService(
     }
 
     if (versionWithMonitoringStartDate?.getMonitoringStartDate()?.isBefore(ZonedDateTime.now()) != true) {
+      return null
+    }
+
+    val userCohort = userCohortService.getUserCohort(token)
+    if (order.interestedParties?.notifyingOrganisation != NotifyingOrganisationDDv5.PRISON.name ||
+      userCohort.cohort != Cohort.PROBATION
+    ) {
       return null
     }
 
@@ -292,10 +299,10 @@ class OrderService(
     val sourceVersion = when {
       versionType == RequestType.AMEND_ORIGINAL_REQUEST -> currentVersion
       currentVersion.status == OrderStatus.IN_PROGRESS && currentVersion.type in RequestType.VARIATION_TYPES ->
-        getRetrievedOrderVersion(order) ?: currentVersion
+        getRetrievedOrderVersion(order, token) ?: currentVersion
       currentVersion.status == OrderStatus.IN_PROGRESS ||
         isRejectedVariation -> currentVersion
-      else -> getRetrievedOrderVersion(order) ?: currentVersion
+      else -> getRetrievedOrderVersion(order, token) ?: currentVersion
     }
     val newOrderVersion = buildCopiedVersion(
       sourceOrder = order,
@@ -327,7 +334,7 @@ class OrderService(
       else -> RequestType.VARIATION
     }
     val copySource = if (outcome == ProcessingStatus.ACCEPTED) {
-      getRetrievedOrderVersion(sourceOrder) ?: sourceVersion
+      getRetrievedOrderVersion(sourceOrder, token) ?: sourceVersion
     } else {
       sourceVersion
     }

@@ -20,6 +20,7 @@ dependencies {
   implementation("io.sentry:sentry-spring-boot-4:8.59.0")
   implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
   implementation("uk.gov.service.notify:notifications-java-client:6.2.1-RELEASE")
+  implementation("io.flipt:flipt-client-java:1.4.0")
 
   // starters
   implementation("uk.gov.justice.service.hmpps:hmpps-kotlin-spring-boot-starter:3.0.3")
