@@ -11,6 +11,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateMonitoringConditionsDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -62,12 +63,15 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
 
     conditions.filterIsInstance<CurfewConditions>().firstOrNull()?.let { imported ->
       order.curfewConditions = imported
-      order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
-        versionId = order.versionId,
-        releaseDate = imported.startDate,
-        startTime = "19:00",
-        endTime = "7:00",
-      )
+      // Where order start date is in the future, populate day of release info
+      if (order.getMonitoringStartDate()?.isAfter(ZonedDateTime.now()) ?: false) {
+        order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
+          versionId = order.versionId,
+          releaseDate = imported.startDate,
+          startTime = "19:00",
+          endTime = "7:00",
+        )
+      }
       order.curfewTimeTable.clear()
       order.curfewTimeTable.addAll(imported.curfewTimetable.orEmpty())
       parent.curfew = true

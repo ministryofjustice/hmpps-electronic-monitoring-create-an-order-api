@@ -678,6 +678,42 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       .hasSize(0)
   }
 
+  @Test
+  fun `applyImportedConditions creates a curfew but not on day of release as order date is in the past`() {
+    val start = ZonedDateTime.now().minusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    mockOrder.recalculateMonitoringStartEndDate()
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
   private fun generateCurfewTimetable(startTime: String, endTime: String): MutableList<CurfewTimeTable> {
     val result = mutableListOf<CurfewTimeTable>()
     for (day in DayOfWeek.entries) {
