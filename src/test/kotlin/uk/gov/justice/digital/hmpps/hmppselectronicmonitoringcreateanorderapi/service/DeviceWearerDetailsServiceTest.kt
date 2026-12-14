@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNull
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.NullAndEmptySource
 import org.junit.jupiter.params.provider.ValueSource
@@ -475,15 +476,21 @@ class DeviceWearerDetailsServiceTest {
       verifyNoInteractions(monitoringConditionsService)
     }
 
-    @Test
-    fun `imports licence conditions by prison number when enabled`() {
-      mockOrder.interestedParties!!.notifyingOrganisation = NotifyingOrganisationDDv5.PRISON.name
+    @ParameterizedTest
+    @CsvSource("PRISON,A1234BC", "YOUTH_CUSTODY_SERVICE,A1234BC", "PROBATION,a1234bc")
+    fun `imports licence conditions by prison number when enabled`(
+      notifyingOrganisation: NotifyingOrganisationDDv5,
+      prisonNumber: String,
+    ) {
+      mockOrder.interestedParties!!.notifyingOrganisation = notifyingOrganisation.name
       whenever(featureFlags.cvlIntegrationEnabled).thenReturn(true)
       whenever(cvlApi.getLicenceByPrisonNumber("A1234BC")).thenReturn(summary)
       whenever(cvlApi.getLicenceConditions("99")).thenReturn(licence)
 
-      service.storeDetails("A1234BC", mockOrderId, mockUsername)
+      service.storeDetails(" $prisonNumber ", mockOrderId, mockUsername)
 
+      assertThat(client.lastRoute).isEqualTo("prison")
+      verify(cvlApi).getLicenceByPrisonNumber("A1234BC")
       verify(cvlApi, never()).getLicenceByCrn(any())
       verify(monitoringConditionsService).applyImportedConditions(
         eq(mockOrder),
