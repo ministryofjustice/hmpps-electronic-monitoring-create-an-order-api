@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.s
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewReleaseDateConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
@@ -61,6 +62,14 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
 
     conditions.filterIsInstance<CurfewConditions>().firstOrNull()?.let { imported ->
       order.curfewConditions = imported
+      order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
+        versionId = order.versionId,
+        releaseDate = imported.startDate,
+        startTime = "19:00",
+        endTime = "7:00",
+      )
+      order.curfewTimeTable.clear()
+      order.curfewTimeTable.addAll(imported.curfewTimetable.orEmpty())
       parent.curfew = true
     }
 

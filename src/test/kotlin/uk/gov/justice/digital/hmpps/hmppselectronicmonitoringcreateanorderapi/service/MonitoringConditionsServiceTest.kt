@@ -609,4 +609,87 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
 
     assertThat(mockOrder.monitoringConditions).isNull()
   }
+
+  @Test
+  fun `applyImportedConditions for a prison or youth creates a curfew on day of release`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNotNull
+    assertThat(mockOrder.curfewReleaseDateConditions!!.releaseDate).isEqualTo(start)
+    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("7:00")
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
+  @Test
+  fun `applyImportedConditions creates a curfew on day of release but is missing curfew timetable`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+    )
+
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNotNull
+    assertThat(mockOrder.curfewReleaseDateConditions!!.releaseDate).isEqualTo(start)
+    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("7:00")
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(0)
+  }
+
+  private fun generateCurfewTimetable(startTime: String, endTime: String): MutableList<CurfewTimeTable> {
+    val result = mutableListOf<CurfewTimeTable>()
+    for (day in DayOfWeek.entries) {
+      result.add(
+        CurfewTimeTable(
+          versionId = mockOrder.versionId,
+          dayOfWeek = day,
+          startTime = startTime,
+          endTime = endTime,
+        ),
+      )
+    }
+    return result
+  }
 }

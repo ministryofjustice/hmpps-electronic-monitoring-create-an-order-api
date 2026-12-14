@@ -3,11 +3,13 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.m
 import org.springframework.stereotype.Component
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewTimeTable
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
+import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.*
@@ -59,6 +61,7 @@ class LicenceConditionMapper {
             startDate = startDate,
             endDate = electronicMonitoringDefaultEndDate,
             curfewDescription = condition.text,
+            curfewTimetable = generateCurfewTimetable(versionId, condition.curfewTimes),
           ),
         )
         CvlConditionCode.TRAIL -> result.add(
@@ -166,5 +169,21 @@ class LicenceConditionMapper {
         )
       }
     }
+  }
+  private fun generateCurfewTimetable(versionId: UUID, curfewTimes: List<CurfewTimes>): MutableList<CurfewTimeTable> {
+    val result = mutableListOf<CurfewTimeTable>()
+    for (day in DayOfWeek.entries) {
+      for ((startTime, endTime) in curfewTimes) {
+        result.add(
+          CurfewTimeTable(
+            versionId = versionId,
+            dayOfWeek = day,
+            startTime = startTime,
+            endTime = endTime,
+          ),
+        )
+      }
+    }
+    return result
   }
 }

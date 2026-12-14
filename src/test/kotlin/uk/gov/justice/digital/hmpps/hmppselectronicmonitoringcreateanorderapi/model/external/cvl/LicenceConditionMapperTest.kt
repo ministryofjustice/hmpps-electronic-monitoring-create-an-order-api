@@ -12,6 +12,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.Licence
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence.LicenceConditionMapper
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.*
@@ -49,6 +50,16 @@ class LicenceConditionMapperTest {
     ).isEqualTo(
       "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
     )
+
+    assertThat(monitoringCondition.curfewTimetable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(monitoringCondition.curfewTimetable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("17:00")
+      assertThat(it.endTime).isEqualTo("07:00")
+    }
   }
 
   @Test
