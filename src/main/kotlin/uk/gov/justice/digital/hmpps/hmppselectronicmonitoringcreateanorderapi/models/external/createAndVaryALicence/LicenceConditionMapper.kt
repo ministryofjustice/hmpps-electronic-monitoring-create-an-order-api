@@ -180,6 +180,7 @@ class LicenceConditionMapper {
             dayOfWeek = day,
             startTime = startTime,
             endTime = endTime,
+            curfewAddress = "PRIMARY_ADDRESS",
           ),
         )
       }
