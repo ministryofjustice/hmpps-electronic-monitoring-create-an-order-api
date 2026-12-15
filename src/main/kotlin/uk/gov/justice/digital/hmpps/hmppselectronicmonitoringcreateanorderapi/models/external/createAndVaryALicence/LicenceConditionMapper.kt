@@ -187,4 +187,46 @@ class LicenceConditionMapper {
     }
     return result
   }
+
+  private fun addEmptyConditionsForMissingRestrictions(
+    restrictions: List<String>,
+    result: MutableList<MonitoringCondition>,
+    versionId: UUID,
+    licenceStartDate: ZonedDateTime,
+  ) {
+    fun listed(code: CvlConditionCode) = restrictions.any { it.equals(code.restrictionCode, true) }
+
+    if (listed(CvlConditionCode.CURFEW) && result.none { it is CurfewConditions }) {
+      result.add(CurfewConditions(versionId = versionId, startDate = licenceStartDate))
+    }
+    if (listed(CvlConditionCode.TRAIL) && result.none { it is TrailMonitoringConditions }) {
+      result.add(TrailMonitoringConditions(versionId = versionId))
+    }
+
+    listOf(
+      CvlConditionCode.ALCOHOL_LEVEL to AlcoholMonitoringType.ALCOHOL_LEVEL,
+      CvlConditionCode.ALCOHOL_ABSTINENCE to AlcoholMonitoringType.ALCOHOL_ABSTINENCE,
+    ).forEach { (code, type) ->
+      if (listed(code) && result.none { it is AlcoholMonitoringConditions && it.monitoringType == type }) {
+        result.add(AlcoholMonitoringConditions(versionId = versionId, monitoringType = type))
+      }
+    }
+
+    listOf(
+      CvlConditionCode.RESTRICTION to EnforcementZoneType.RESTRICTION,
+      CvlConditionCode.EXCLUSION_TEXT to EnforcementZoneType.EXCLUSION,
+    ).forEach { (code, type) ->
+      if (listed(code) && result.none { it is EnforcementZoneConditions && it.zoneType == type }) {
+        result.add(
+          EnforcementZoneConditions(
+            versionId = versionId,
+            startDate = licenceStartDate,
+            description = "Unknown",
+            duration = "At all times (24/7).",
+            zoneType = type,
+          ),
+        )
+      }
+    }
+  }
 }
