@@ -21,6 +21,9 @@ class LicenceConditionMapperTest {
   private val licenceConditions =
     this::class.java.getResource("/fixtures/cvl/licenceConditionsWithEM.json")!!.readText()
 
+  private val licenceConditionsMultipleCurfewTimes =
+    this::class.java.getResource("/fixtures/cvl/licenceConditionsWithMultipleCurfewTimes.json")!!.readText()
+
   private val licenceConditionsWithoutEM =
     this::class.java.getResource("/fixtures/cvl/licenceConditionsWithoutEM.json")!!.readText()
 
@@ -59,6 +62,46 @@ class LicenceConditionMapperTest {
     assertThat(monitoringCondition.curfewTimetable).allSatisfy {
       assertThat(it.startTime).isEqualTo("17:00")
       assertThat(it.endTime).isEqualTo("07:00")
+    }
+  }
+
+  @Test
+  fun `maps to curfew monitoring conditions when timetable contains multiple CurfewTimes`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMultipleCurfewTimes)
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<CurfewConditions>()
+
+    assertThat(monitoringConditions).hasSize(1)
+    val monitoringCondition = monitoringConditions.single()
+
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.curfewDescription,
+    ).isEqualTo(
+      "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
+    )
+
+    val timetable = monitoringCondition.curfewTimetable
+
+    assertThat(timetable).hasSize(14)
+
+    val byDay = timetable!!.groupBy { it.dayOfWeek }
+    assertThat(byDay.keys).containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    byDay.forEach { (day, entries) ->
+      assertThat(entries)
+        .describedAs("entries for %s", day)
+        .extracting<Pair<String?, String?>> { it.startTime to it.endTime }
+        .containsExactlyInAnyOrder(
+          "17:00" to "07:00",
+          "21:00" to "23:00",
+        )
     }
   }
 
