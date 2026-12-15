@@ -28,6 +28,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.FeatureFlagService
 import java.util.*
 
 class FmsVariationSubmissionStrategy(
@@ -38,6 +39,7 @@ class FmsVariationSubmissionStrategy(
   val repo: FmsSubmissionResultRepository,
   private val fmsOrderDetailsRepository: FmsOrderDetailsRepository,
   private val statusUpdateRepo: StatusUpdateRepository,
+  private val featureFlagService: FeatureFlagService,
 ) : FmsSubmissionStrategyBase(objectMapper, featureFlags) {
 
   private fun submitUpdateDeviceWearerRequest(
@@ -133,7 +135,7 @@ class FmsVariationSubmissionStrategy(
     }
 
     val deviceWearer = deviceWearerResult.data!!
-    if (featureFlags.getApiEnabled) {
+    if (featureFlagService.isGetApiEnabled()) {
       deviceWearer.newOrderCaseId = getOriginalNewOrderCaseId(order) ?: ""
     }
     val serialiseResult = this.serialiseDeviceWearer(deviceWearer)
