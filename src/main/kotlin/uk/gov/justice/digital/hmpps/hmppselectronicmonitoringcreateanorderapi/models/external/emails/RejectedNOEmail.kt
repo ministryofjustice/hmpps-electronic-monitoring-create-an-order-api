@@ -38,14 +38,14 @@ data class RejectedNOEmail(
         dwFirstName = order.deviceWearer?.firstName,
         dwLastName = order.deviceWearer?.lastName,
         orderId = order.id,
-        notifyingOrgName = getNotifyingOrganisationDisableName(
+        notifyingOrgName = getNotifyingOrganisationDisplayName(
           order.interestedParties?.notifyingOrganisation,
           order.interestedParties?.notifyingOrganisationName,
         ),
       )
     }
 
-    fun getNotifyingOrganisationDisableName(
+    fun getNotifyingOrganisationDisplayName(
       notifyingOrganisation: String?,
       notifyingOrganisationName: String?,
     ): String? = when (notifyingOrganisation) {

@@ -60,7 +60,7 @@ class RejectedNOEmailTest {
     notifyingOrganisationName: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(notifyingOrganisation, notifyingOrganisationName)
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, notifyingOrganisationName)
 
     assertThat(result).isEqualTo(expected)
   }
@@ -71,7 +71,7 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     notifyingOrganisationName: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(notifyingOrganisation, notifyingOrganisationName)
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, notifyingOrganisationName)
 
     assertThat(result).isEqualTo(notifyingOrganisationName)
   }
@@ -82,7 +82,7 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(notifyingOrganisation, "any name")
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, "any name")
 
     assertThat(result).isEqualTo(expected)
   }
@@ -93,14 +93,14 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(notifyingOrganisation, null)
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, null)
 
     assertThat(result).isEqualTo(expected)
   }
 
   @Test
   fun `falls back to the notifying organisation name when the organisation is not handled explicitly`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(
       NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
       "Edinburgh Sheriff Court",
     )
@@ -110,7 +110,7 @@ class RejectedNOEmailTest {
 
   @Test
   fun `returns null when the organisation is not handled and no notifying organisation name is supplied`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(
       NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
       null,
     )
@@ -120,21 +120,21 @@ class RejectedNOEmailTest {
 
   @Test
   fun `falls back to the notifying organisation name when the notifying organisation is null`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(null, "Some Organisation")
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(null, "Some Organisation")
 
     assertThat(result).isEqualTo("Some Organisation")
   }
 
   @Test
   fun `returns null when both the notifying organisation and name are null`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(null, null)
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(null, null)
 
     assertThat(result).isNull()
   }
 
   @Test
   fun `returns null when a recognised category receives a null notifying organisation name`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisableName(NotifyingOrganisationDDv5.PRISON.name, null)
+    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(NotifyingOrganisationDDv5.PRISON.name, null)
 
     assertThat(result).isNull()
   }
