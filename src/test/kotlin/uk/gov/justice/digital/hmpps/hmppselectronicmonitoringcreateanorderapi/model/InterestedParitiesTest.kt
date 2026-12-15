@@ -1,14 +1,15 @@
-package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.external.emails
+package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model
 
-import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.InterestedParties
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.NotifyingOrganisationDDv5
-import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.emails.RejectedNOEmail
+import java.util.UUID
 
-class RejectedNOEmailTest {
+class InterestedParitiesTest {
 
   companion object {
     @JvmStatic
@@ -60,9 +61,14 @@ class RejectedNOEmailTest {
     notifyingOrganisationName: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, notifyingOrganisationName)
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = notifyingOrganisation,
+      notifyingOrganisationName = notifyingOrganisationName,
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
 
-    assertThat(result).isEqualTo(expected)
+    Assertions.assertThat(result).isEqualTo(expected)
   }
 
   @ParameterizedTest
@@ -71,9 +77,13 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     notifyingOrganisationName: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, notifyingOrganisationName)
-
-    assertThat(result).isEqualTo(notifyingOrganisationName)
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = notifyingOrganisation,
+      notifyingOrganisationName = notifyingOrganisationName,
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isEqualTo(notifyingOrganisationName)
   }
 
   @ParameterizedTest
@@ -82,9 +92,13 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, "any name")
-
-    assertThat(result).isEqualTo(expected)
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = notifyingOrganisation,
+      notifyingOrganisationName = "Some Unknown Name",
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isEqualTo(expected)
   }
 
   @ParameterizedTest
@@ -93,49 +107,68 @@ class RejectedNOEmailTest {
     notifyingOrganisation: String,
     expected: String,
   ) {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(notifyingOrganisation, null)
-
-    assertThat(result).isEqualTo(expected)
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = notifyingOrganisation,
+      notifyingOrganisationName = null,
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isEqualTo(expected)
   }
 
   @Test
   fun `falls back to the notifying organisation name when the organisation is not handled explicitly`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(
-      NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
-      "Edinburgh Sheriff Court",
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
+      notifyingOrganisationName = "Edinburgh Sheriff Court",
     )
-
-    assertThat(result).isEqualTo("Edinburgh Sheriff Court")
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isEqualTo("Edinburgh Sheriff Court")
   }
 
   @Test
   fun `returns null when the organisation is not handled and no notifying organisation name is supplied`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(
-      NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
-      null,
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = NotifyingOrganisationDDv5.SCOTTISH_COURT.name,
+      notifyingOrganisationName = null,
     )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
 
-    assertThat(result).isNull()
+    Assertions.assertThat(result).isNull()
   }
 
   @Test
   fun `falls back to the notifying organisation name when the notifying organisation is null`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(null, "Some Organisation")
-
-    assertThat(result).isEqualTo("Some Organisation")
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = null,
+      notifyingOrganisationName = "Some Organisation",
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isEqualTo("Some Organisation")
   }
 
   @Test
   fun `returns null when both the notifying organisation and name are null`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(null, null)
-
-    assertThat(result).isNull()
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = null,
+      notifyingOrganisationName = null,
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isNull()
   }
 
   @Test
   fun `returns null when a recognised category receives a null notifying organisation name`() {
-    val result = RejectedNOEmail.getNotifyingOrganisationDisplayName(NotifyingOrganisationDDv5.PRISON.name, null)
-
-    assertThat(result).isNull()
+    val interestedParties = InterestedParties(
+      versionId = UUID.randomUUID(),
+      notifyingOrganisation = NotifyingOrganisationDDv5.PRISON.name,
+      notifyingOrganisationName = null,
+    )
+    val result = interestedParties.getNotifyingOrganisationDisplayName()
+    Assertions.assertThat(result).isNull()
   }
 }
