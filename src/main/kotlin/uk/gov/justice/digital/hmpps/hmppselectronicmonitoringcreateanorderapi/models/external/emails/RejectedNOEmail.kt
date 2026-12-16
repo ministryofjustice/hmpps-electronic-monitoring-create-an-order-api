@@ -30,7 +30,7 @@ data class RejectedNOEmail(
         dwFirstName = order.deviceWearer?.firstName,
         dwLastName = order.deviceWearer?.lastName,
         orderId = order.id,
-        notifyingOrgName = order.interestedParties?.notifyingOrganisationName,
+        notifyingOrgName = order.interestedParties?.getNotifyingOrganisationDisplayName(),
       )
     }
   }
