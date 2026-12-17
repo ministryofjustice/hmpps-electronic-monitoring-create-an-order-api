@@ -633,8 +633,8 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
     // Curfew Release Conditions
     assertThat(mockOrder.curfewReleaseDateConditions).isNotNull
     assertThat(mockOrder.curfewReleaseDateConditions!!.releaseDate).isEqualTo(start)
-    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00")
-    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("7:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("07:00:00")
 
     // Curfew Timetable
     assertThat(mockOrder.curfewTimeTable)
@@ -670,8 +670,8 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
     // Curfew Release Conditions
     assertThat(mockOrder.curfewReleaseDateConditions).isNotNull
     assertThat(mockOrder.curfewReleaseDateConditions!!.releaseDate).isEqualTo(start)
-    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00")
-    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("7:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.startTime).isEqualTo("19:00:00")
+    assertThat(mockOrder.curfewReleaseDateConditions!!.endTime).isEqualTo("07:00:00")
 
     // Curfew Timetable
     assertThat(mockOrder.curfewTimeTable)
@@ -687,7 +687,7 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       startDate = start,
       endDate = end,
       curfewDescription = "from cvl",
-      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+      curfewTimetable = generateCurfewTimetable("19:00:00", "05:00:00"),
     )
 
     mockOrder.recalculateMonitoringStartEndDate()
@@ -709,8 +709,8 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
 
     assertThat(mockOrder.curfewTimeTable).allSatisfy {
-      assertThat(it.startTime).isEqualTo("19:00")
-      assertThat(it.endTime).isEqualTo("5:00")
+      assertThat(it.startTime).isEqualTo("19:00:00")
+      assertThat(it.endTime).isEqualTo("05:00:00")
     }
   }
 

@@ -30,6 +30,9 @@ class LicenceConditionMapperTest {
   private val licenceConditionsMissing =
     this::class.java.getResource("/fixtures/cvl/licenceConditionsMissing.json")!!.readText()
 
+  private val licenceConditionsInvalidCurfewTimetableTime =
+    this::class.java.getResource("/fixtures/cvl/licenceConditionsInvalidCurfewTimetableTime.json")!!.readText()
+
   private val versionId = UUID.fromString("550e8400-e29b-41d4-a716-446655440000")
 
   @Test
@@ -60,8 +63,8 @@ class LicenceConditionMapperTest {
       .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
 
     assertThat(monitoringCondition.curfewTimetable).allSatisfy {
-      assertThat(it.startTime).isEqualTo("17:00")
-      assertThat(it.endTime).isEqualTo("07:00")
+      assertThat(it.startTime).isEqualTo("17:00:00")
+      assertThat(it.endTime).isEqualTo("07:00:00")
     }
   }
 
@@ -99,10 +102,38 @@ class LicenceConditionMapperTest {
         .describedAs("entries for %s", day)
         .extracting<Pair<String?, String?>> { it.startTime to it.endTime }
         .containsExactlyInAnyOrder(
-          "17:00" to "07:00",
-          "21:00" to "23:00",
+          "17:00:00" to "07:00:00",
+          "21:00:00" to "23:00:00",
         )
     }
+  }
+
+  @Test
+  fun `Does not map curfew timetable when the time is invalid`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsInvalidCurfewTimetableTime)
+
+    val result = LicenceConditionMapper().map(licence, versionId)
+    val monitoringConditions = result.filterIsInstance<CurfewConditions>()
+
+    assertThat(monitoringConditions).hasSize(1)
+    val monitoringCondition = monitoringConditions.single()
+
+    assertThat(monitoringCondition.versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      monitoringCondition.startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.endDate,
+    ).isEqualTo(LocalDate.parse("2026-12-12").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(
+      monitoringCondition.curfewDescription,
+    ).isEqualTo(
+      "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
+    )
+
+    val timetable = monitoringCondition.curfewTimetable
+
+    assertThat(timetable).hasSize(0)
   }
 
   @Test

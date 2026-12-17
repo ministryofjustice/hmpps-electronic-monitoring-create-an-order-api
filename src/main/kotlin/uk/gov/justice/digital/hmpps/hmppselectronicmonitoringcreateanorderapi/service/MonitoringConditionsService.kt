@@ -68,8 +68,8 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
         order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
           versionId = order.versionId,
           releaseDate = imported.startDate,
-          startTime = "19:00",
-          endTime = "7:00",
+          startTime = "19:00:00",
+          endTime = "07:00:00",
         )
       }
       order.curfewTimeTable.clear()
