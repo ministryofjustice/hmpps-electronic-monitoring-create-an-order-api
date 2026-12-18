@@ -39,6 +39,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.ex
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.OrderChangeException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.SubmitOrderException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AdditionalDocument
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DetailsOfInstallation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DeviceWearer
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.InstallationAppointment
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.InstallationLocation
@@ -66,6 +67,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ProcessingStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.SubmissionStatus
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.YesNoUnknown
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.EnforceableCondition
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsDeviceWearerSubmissionResult
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.fms.FmsMonitoringOrderSubmissionResult
@@ -1094,6 +1096,12 @@ class OrderServiceTest {
       fun setup() {
         whenever(authentication.name).thenReturn(order.username)
         order.orderParameters!!.havePhoto = true
+        order.detailsOfInstallation = DetailsOfInstallation(
+          versionId = originalVersionId,
+          riskCategory = arrayOf("THREATS_OF_VIOLENCE"),
+          riskDetails = "some details",
+          riskCheck = YesNoUnknown.YES,
+        )
         service.createVersion(order.id, authentication, RequestType.VARIATION)
       }
 
@@ -1265,6 +1273,23 @@ class OrderServiceTest {
             .usingRecursiveComparison()
             .ignoringFields("id", "versionId", "version")
             .isEqualTo(originalVersion?.installationAndRisk)
+        }
+      }
+
+      @Test
+      fun `It should clone detailsOfInstallation referencing new version and it clears riskCheck`() {
+        argumentCaptor<Order>().apply {
+          verify(repo, times(1)).save(capture())
+          val source = firstValue.versions.first().detailsOfInstallation
+          val copied = firstValue.versions.last().detailsOfInstallation
+
+          assertThat(copied).isNotNull()
+          assertThat(copied?.id).isNotEqualTo(originalVersion?.detailsOfInstallation?.id)
+          assertThat(copied?.versionId).isEqualTo(firstValue.versions.last().id)
+          assertThat(copied?.riskCategory).containsExactly("THREATS_OF_VIOLENCE")
+          assertThat(copied?.riskDetails).isEqualTo("some details")
+          assertThat(copied?.riskCheck).isNull()
+          assertThat(source?.riskCheck).isEqualTo(YesNoUnknown.YES)
         }
       }
 
@@ -1614,6 +1639,12 @@ class OrderServiceTest {
       @BeforeEach
       fun setup() {
         whenever(authentication.name).thenReturn(order.username)
+        order.detailsOfInstallation = DetailsOfInstallation(
+          versionId = originalVersionId,
+          riskCategory = arrayOf("THREATS_OF_VIOLENCE"),
+          riskDetails = "some details",
+          riskCheck = YesNoUnknown.YES,
+        )
         service.createVersion(order.id, authentication, RequestType.AMEND_ORIGINAL_REQUEST)
       }
 
@@ -1637,6 +1668,24 @@ class OrderServiceTest {
           verify(repo, times(1)).save(capture())
           assertThat(firstValue.id).isEqualTo(order.id)
           assertThat(firstValue.versions.first().type).isEqualTo(RequestType.REQUEST)
+        }
+      }
+
+      @Test
+      fun `It should clone detailsOfInstallation referencing new version and it clears riskCheck`() {
+        argumentCaptor<Order>().apply {
+          verify(repo, times(1)).save(capture())
+          val source = firstValue.versions.first().detailsOfInstallation
+          val copied = firstValue.versions.last().detailsOfInstallation
+
+          assertThat(copied).isNotNull()
+          assertThat(copied?.id).isNotEqualTo(source?.id)
+          assertThat(copied?.id).isNotEqualTo(originalVersion?.detailsOfInstallation?.id)
+          assertThat(copied?.versionId).isEqualTo(firstValue.versions.last().id)
+          assertThat(copied?.riskCategory).containsExactly("THREATS_OF_VIOLENCE")
+          assertThat(copied?.riskDetails).isEqualTo("some details")
+          assertThat(copied?.riskCheck).isNull()
+          assertThat(source?.riskCheck).isEqualTo(YesNoUnknown.YES)
         }
       }
     }

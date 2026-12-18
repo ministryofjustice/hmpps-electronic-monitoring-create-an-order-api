@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DataDictionaryVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.OrderStatus
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.YesNoUnknown
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.OrderRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.DetailsOfInstallationService
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.OrderSectionServiceTestBase
@@ -75,5 +76,40 @@ class DetailsOfInstallationServiceTest : OrderSectionServiceTestBase() {
       ),
     )
     assertThat(mockOrder.detailsOfInstallation?.riskDetails).isEqualTo("some risk details")
+  }
+
+  @Test
+  fun `should save YES answer for riskCheck`() {
+    val mockUpdateDto = UpdateDetailsOfInstallationDto(
+      riskCategory = arrayOf("THREATS_OF_VIOLENCE"),
+      riskDetails = "",
+      riskCheck = YesNoUnknown.YES,
+    )
+
+    service.updateDetailsOfInstallation(mockOrderId, mockUsername, mockUpdateDto)
+
+    assertThat(mockOrder.detailsOfInstallation?.riskCheck).isEqualTo(YesNoUnknown.YES)
+  }
+
+  @Test
+  fun `should save NO answer for riskCheck`() {
+    val mockUpdateDto = UpdateDetailsOfInstallationDto(
+      riskCategory = arrayOf("THREATS_OF_VIOLENCE"),
+      riskDetails = "",
+      riskCheck = YesNoUnknown.NO,
+    )
+
+    service.updateDetailsOfInstallation(mockOrderId, mockUsername, mockUpdateDto)
+
+    assertThat(mockOrder.detailsOfInstallation?.riskCheck).isEqualTo(YesNoUnknown.NO)
+  }
+
+  @Test
+  fun `should save null for riskCheck`() {
+    val mockUpdateDto = UpdateDetailsOfInstallationDto(riskCategory = arrayOf(""))
+
+    service.updateDetailsOfInstallation(mockOrderId, mockUsername, mockUpdateDto)
+
+    assertThat(mockOrder.detailsOfInstallation?.riskCheck).isNull()
   }
 }
