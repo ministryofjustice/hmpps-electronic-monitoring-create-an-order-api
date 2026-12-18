@@ -32,6 +32,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.in
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.SercoAuthMockServerExtension.Companion.sercoAuthApi
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.SercoMockApiExtension.Companion.sercoApi
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AdditionalDocument
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DetailsOfInstallation
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.DeviceWearer
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
@@ -53,6 +54,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.RequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.ServiceRequestType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.SubmissionStatus
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.YesNoUnknown
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.hmpps.HmppsCaseload
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.hmpps.HmppsUserCaseloadResponse
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.hmpps.HmppsUserEmailResponse
@@ -426,6 +428,31 @@ class OrderControllerTest : IntegrationTestBase() {
 
       assertThat(error.errorCode).isEqualTo("ORDER_VERSION_NOT_AVAILABLE")
       assertThat(repo.findById(order.id).orElseThrow().versions).hasSize(existingVersionCount)
+    }
+
+    @Test
+    fun `Variation does not copy over the risk check answer`() {
+      val order = createAndPersistPopulatedOrder(status = OrderStatus.SUBMITTED)
+
+      order.detailsOfInstallation = DetailsOfInstallation(
+        versionId = order.getCurrentVersion().id,
+        riskCategory = arrayOf("THREATS_OF_VIOLENCE"),
+        riskCheck = YesNoUnknown.YES,
+      )
+      repo.save(order)
+
+      val variationOrder = webTestClient.post()
+        .uri("/api/orders/${order.id}/amend")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectBody(OrderAmendmentDto::class.java)
+        .returnResult()
+        .responseBody!!
+
+      assertThat(variationOrder.order.detailsOfInstallation?.riskCategory).containsExactly("THREATS_OF_VIOLENCE")
+      assertThat(variationOrder.order.detailsOfInstallation?.riskCheck).isNull()
     }
   }
 

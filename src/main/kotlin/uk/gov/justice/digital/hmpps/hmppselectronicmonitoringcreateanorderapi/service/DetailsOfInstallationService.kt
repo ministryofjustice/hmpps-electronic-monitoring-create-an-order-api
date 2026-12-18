@@ -18,6 +18,7 @@ class DetailsOfInstallationService : OrderSectionServiceBase() {
       DetailsOfInstallation(
         versionId = order.versionId,
         riskCategory = dto.riskCategory,
+        riskCheck = dto.riskCheck,
         riskDetails = dto.riskDetails,
         genderRiskDetails = dto.genderRiskDetails,
       )
