@@ -267,18 +267,18 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
       // Verify order state matches expected state
       Assertions.assertThat(updatedOrder.enforcementZoneConditions).hasSize(2)
       Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].startDate).isEqualTo(mockStartDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].startDate).isEqualTo(mockStartDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].endDate).isEqualTo(mockEndDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].name).isEqualTo("MockName")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].description).isEqualTo("MockDescription")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].duration).isEqualTo("MockDuration")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].zoneId).isEqualTo(0)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].startDate).isEqualTo(mockStartDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].endDate).isEqualTo(mockEndDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].name).isEqualTo("MockName")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].description).isEqualTo("MockDescription")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].duration).isEqualTo("MockDuration")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![1].zoneId).isEqualTo(1)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].startDate).isEqualTo(mockStartDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].endDate).isEqualTo(mockEndDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].name).isEqualTo("MockName")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].description).isEqualTo("MockDescription")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].duration).isEqualTo("MockDuration")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].zoneId).isEqualTo(0)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].startDate).isEqualTo(mockStartDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].endDate).isEqualTo(mockEndDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].name).isEqualTo("MockName")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].description).isEqualTo("MockDescription")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].duration).isEqualTo("MockDuration")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[1].zoneId).isEqualTo(1)
     }
 
     @Test
@@ -306,8 +306,8 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
       val updatedOrder = getOrder(order.id)
 
       // Verify order state matches expected state
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions).hasSize(1)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].zoneType)
+      assertThat(updatedOrder.enforcementZoneConditions).hasSize(1)
+      assertThat(updatedOrder.enforcementZoneConditions!![0].zoneType)
         .isEqualTo(EnforcementZoneType.RESTRICTION)
     }
 
@@ -353,12 +353,12 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
       Assertions.assertThat(updatedOrder.enforcementZoneConditions).hasSize(1)
 
       Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].name).isEqualTo("MockName")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].description).isEqualTo("MockDescription")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].duration).isEqualTo("MockDuration")
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].zoneId).isEqualTo(0)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].description).isEqualTo("MockDescription")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].duration).isEqualTo("MockDuration")
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].zoneId).isEqualTo(0)
 
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].startDate).isEqualTo(mockStartDate)
-      Assertions.assertThat(updatedOrder.enforcementZoneConditions!![0].endDate).isEqualTo(mockEndDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].startDate).isEqualTo(mockStartDate)
+      Assertions.assertThat(updatedOrder.enforcementZoneConditions[0].endDate).isEqualTo(mockEndDate)
     }
   }
 
@@ -611,7 +611,7 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
         fileSource = FileSource.CVL
         licenceId = "10"
       }
-      createAndVaryALicenceApi.stubGetImageUpload("10", "5", "image.jpeg")
+      createAndVaryALicenceApi.stubGetImageUpload("10", "5", "image.jpeg", "image/jpeg")
 
       val result = webTestClient.get()
         .uri("/api/orders/${order.id}/enforcementZone/5/raw")
@@ -621,6 +621,29 @@ class EnforcementZoneControllerTest : UpdateOrderIntegrationTestBase() {
         .isOk
         .expectHeader()
         .contentType(MediaType.IMAGE_JPEG)
+        .expectBody(ByteArray::class.java)
+        .returnResult()
+
+      assertThat(result.responseBody).isEqualTo(expected)
+    }
+
+    @Test
+    fun `it should return`() {
+      val expected = this::class.java.getResourceAsStream("/__files/image.jpeg")!!.use { it.readBytes() }
+      val order = storedOrderWithZone {
+        fileSource = FileSource.CVL
+        licenceId = "10"
+      }
+      createAndVaryALicenceApi.stubGetImageUpload("10", "5", "image.jpeg", "")
+
+      val result = webTestClient.get()
+        .uri("/api/orders/${order.id}/enforcementZone/5/raw")
+        .headers(setAuthorisation(mockUser))
+        .exchange()
+        .expectStatus()
+        .isOk
+        .expectHeader()
+        .contentType(MediaType.APPLICATION_OCTET_STREAM)
         .expectBody(ByteArray::class.java)
         .returnResult()
 

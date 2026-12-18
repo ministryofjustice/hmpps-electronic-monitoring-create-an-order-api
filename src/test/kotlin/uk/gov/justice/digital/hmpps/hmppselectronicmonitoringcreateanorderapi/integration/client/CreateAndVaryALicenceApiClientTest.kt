@@ -252,13 +252,13 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
     fun `it calls the image-upload endpoint and returns the file for the condition`() {
       val expected = this::class.java.getResourceAsStream("/__files/image.jpeg")!!.use { it.readBytes() }
 
-      createAndVaryALicenceApi.stubGetImageUpload("1", "100", "image.jpeg")
+      createAndVaryALicenceApi.stubGetImageUpload("1", "100", "image.jpeg", "image/jpeg")
 
       val result: ResponseEntity<Flux<InputStreamResource>>? = createAndVaryALicenceApiClient.getImageUpload("1", "100")
 
       createAndVaryALicenceApi.verify(
         1,
-        getRequestedFor(urlPathEqualTo("/public/licences/1/conditions/100/image-upload")),
+        getRequestedFor(urlPathEqualTo("/public/v2/licences/1/conditions/100/image-upload")),
       )
 
       assertThat(result).isNotNull

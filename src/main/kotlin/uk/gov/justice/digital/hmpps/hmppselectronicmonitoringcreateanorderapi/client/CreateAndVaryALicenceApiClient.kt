@@ -7,7 +7,6 @@ import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClient
 import org.springframework.web.reactive.function.client.WebClientResponseException
-import org.springframework.web.reactive.function.client.bodyToMono
 import org.springframework.web.reactive.function.client.toEntityFlux
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
@@ -67,8 +66,7 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
 
   override fun getImageUpload(licenceId: String, conditionId: String): ResponseEntity<Flux<InputStreamResource>>? =
     createAndVaryALicenceApiWebClient.get()
-      .uri("/public/licences/$licenceId/conditions/$conditionId/image-upload")
-      .header("Content-Type", "image/jpeg")
+      .uri("/public/v2/licences/$licenceId/conditions/$conditionId/image-upload")
       .retrieve()
 //      .onStatus(
 //        { status -> status === HttpStatus.BAD_REQUEST },

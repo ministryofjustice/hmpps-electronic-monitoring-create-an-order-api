@@ -11,6 +11,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.documentmanagement.DocumentMetadata
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateEnforcementZoneDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.DocumentType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.validators.FileUploadValidator.validateFileExtensionAndSize
 import java.util.*
 
@@ -36,7 +37,7 @@ class EnforcementZoneService(
     if (zone != null) {
       order.enforcementZoneConditions.remove(zone)
 
-      if (zone.fileId != null) {
+      if (zone.fileId != null && zone.fileSource != FileSource.CVL) {
         webClient.deleteDocument(zone.fileId.toString())
       }
     }
@@ -52,6 +53,9 @@ class EnforcementZoneService(
         startDate = updateRecord.startDate,
         zoneId = updateRecord.zoneId,
         zoneType = updateRecord.zoneType,
+        fileSource = zone?.fileSource,
+        licenceId = zone?.licenceId,
+        fileName = zone?.fileName,
       ),
     )
     order.recalculateMonitoringStartEndDate()

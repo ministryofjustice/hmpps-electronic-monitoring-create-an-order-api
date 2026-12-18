@@ -50,9 +50,15 @@ class EnforcementZoneFileService(
     val content = response?.body?.blockFirst()
       ?: throw EntityNotFoundException("File for enforcement zone ${zone.zoneId} could not be retrieved")
 
+    val contentType = response.headers["content-type"] ?: emptyList()
+    val mediaType = contentType.firstOrNull()
+      ?.takeIf { it.isNotBlank() }
+      ?.let { MediaType.valueOf(it) }
+      ?: MediaType.APPLICATION_OCTET_STREAM
+
     return ZoneFile(
       content = content,
-      contentType = MediaType.IMAGE_JPEG, // todo use the content type from cvl
+      contentType = mediaType,
       contentLength = response.headers.contentLength,
       fileName = response.headers.contentDisposition.filename ?: "${zone.fileName}",
     )
