@@ -42,4 +42,7 @@ data class CurfewConditions(
   @JoinColumn(name = "VERSION_ID", updatable = false, insertable = false)
   private val version: OrderVersion? = null,
 
+  @Transient
+  var curfewTimetable: MutableList<CurfewTimeTable>? = arrayListOf(),
+
 ) : MonitoringCondition

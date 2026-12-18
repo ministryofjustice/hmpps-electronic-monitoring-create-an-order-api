@@ -34,4 +34,8 @@ data class LicenceCondition(
   @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
   val endDate: Date? = null,
   val restrictions: List<String>? = null,
+  val curfewTimes: List<CurfewTimes> = emptyList(),
 )
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class CurfewTimes(val startTime: String? = null, val endTime: String? = null)
