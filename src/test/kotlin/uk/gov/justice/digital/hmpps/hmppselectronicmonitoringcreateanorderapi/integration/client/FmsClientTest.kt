@@ -2,19 +2,33 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.i
 
 import FmsState
 import FmsStateResponse
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import com.github.tomakehurst.wiremock.http.Fault
+import com.microsoft.applicationinsights.TelemetryClient
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.InputStreamResource
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.web.reactive.function.client.WebClientRequestException
 import tools.jackson.databind.ObjectMapper
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.FmsClient
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.CreateSercoEntityException
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.SercoConnectionException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.SercoAuthMockServerExtension.Companion.sercoAuthApi
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.wiremock.SercoMockApiExtension.Companion.sercoApi
@@ -42,6 +56,37 @@ class FmsClientTest : IntegrationTestBase() {
   @Autowired
   lateinit var objectMapper: ObjectMapper
 
+  @MockitoBean
+  lateinit var telemetryClient: TelemetryClient
+
+  private fun verifyHttpFailure(operation: String, status: HttpStatus) = verifyFailure(operation, "http_error", status)
+
+  private fun verifyFailure(operation: String, category: String, status: HttpStatus? = null) {
+    val properties = argumentCaptor<Map<String, String>>()
+    val measurements = argumentCaptor<Map<String, Double>>()
+    verify(telemetryClient).trackEvent(eq("FMS_Dependency_Call"), properties.capture(), measurements.capture())
+    assertThat(properties.singleValue).containsExactlyInAnyOrderEntriesOf(
+      buildMap {
+        put("operation", operation)
+        put("outcome", "failure")
+        put("failureCategory", category)
+        status?.let { put("httpStatusCode", it.value().toString()) }
+      },
+    )
+    assertThat(measurements.singleValue).containsOnlyKeys("eventTimeMs")
+    assertThat(measurements.singleValue.getValue("eventTimeMs")).isGreaterThanOrEqualTo(0.0)
+  }
+
+  @Test
+  fun `token failure is recorded separately and preserves the authentication exception`() {
+    sercoAuthApi.stubError()
+
+    assertThatThrownBy { fmsClient.getState("mockCaseId") }
+      .isInstanceOf(SercoConnectionException::class.java)
+      .hasMessage("Invalid credentials used.")
+    verifyHttpFailure("get_client_token", HttpStatus.FORBIDDEN)
+  }
+
   @Nested
   @DisplayName("POST /api/x_seem_cemo/device_wearer/createDW")
   inner class CreateDeviceWearer {
@@ -67,6 +112,7 @@ class FmsClientTest : IntegrationTestBase() {
       assertThat(
         exception.message,
       ).isEqualTo("Error creating FMS Device Wearer for order: $orderId with error: User is unauthorised")
+      verifyHttpFailure("create_device_wearer", HttpStatus.UNAUTHORIZED)
     }
 
     @Test
@@ -157,6 +203,7 @@ class FmsClientTest : IntegrationTestBase() {
       assertThat(
         exception.message,
       ).isEqualTo("Error creating FMS Monitoring Order for order: $orderId with error: Error detail")
+      verifyHttpFailure("create_monitoring_order", HttpStatus.INTERNAL_SERVER_ERROR)
     }
 
     @Test
@@ -227,6 +274,7 @@ class FmsClientTest : IntegrationTestBase() {
       assertThat(
         exception.message,
       ).isEqualTo("Error updating FMS Device Wearer for order: $orderId with error: Error detail")
+      verifyHttpFailure("update_device_wearer", HttpStatus.INTERNAL_SERVER_ERROR)
     }
 
     @Test
@@ -293,6 +341,7 @@ class FmsClientTest : IntegrationTestBase() {
       assertThat(
         exception.message,
       ).isEqualTo("Error updating FMS Monitoring Order for order: $orderId with error: Error detail")
+      verifyHttpFailure("update_monitoring_order", HttpStatus.INTERNAL_SERVER_ERROR)
     }
 
     @Test
@@ -395,6 +444,7 @@ class FmsClientTest : IntegrationTestBase() {
       assertThat(
         exception.message,
       ).isEqualTo("Error creating $documentType attachment for order: $caseId with error: Error detail")
+      verifyHttpFailure("create_attachment", HttpStatus.INTERNAL_SERVER_ERROR)
     }
   }
 
@@ -410,12 +460,39 @@ class FmsClientTest : IntegrationTestBase() {
         status = HttpStatus.NOT_FOUND,
         result = FmsStateResponse(result = null),
       )
+      doThrow(IllegalStateException("Telemetry unavailable")).`when`(telemetryClient)
+        .trackEvent(eq("FMS_Dependency_Call"), any<Map<String, String>>(), any<Map<String, Double>>())
 
       val result = fmsClient.getState(caseId)
 
       assertThat(
         result,
       ).isEqualTo(CaseState.UNKNOWN)
+      verifyHttpFailure("get_case_state", HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `a successful response with no state returns Unknown without failure telemetry`() {
+      val caseId = "mockCaseId"
+      sercoAuthApi.stubGrantToken()
+      sercoApi.stubGetState(caseId, status = HttpStatus.OK, result = FmsStateResponse(result = null))
+
+      assertThat(fmsClient.getState(caseId)).isEqualTo(CaseState.UNKNOWN)
+      verify(telemetryClient, never())
+        .trackEvent(eq("FMS_Dependency_Call"), any<Map<String, String>>(), any<Map<String, Double>>())
+    }
+
+    @Test
+    fun `a connection failure is recorded without changing the exception`() {
+      val caseId = "mockCaseId"
+      sercoAuthApi.stubGrantToken()
+      sercoApi.stubFor(
+        get(urlPathEqualTo("/now/table/x_serg2_ems_csm_case/$caseId"))
+          .willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)),
+      )
+
+      assertThrows<WebClientRequestException> { fmsClient.getState(caseId) }
+      verifyFailure("get_case_state", "transport_error")
     }
 
     @Test
@@ -460,6 +537,21 @@ class FmsClientTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `should record a response failure when FMS returns 200 without order details`() {
+      val caseId = "CASE123"
+      sercoAuthApi.stubGrantToken()
+      sercoApi.stubFor(
+        get(urlPathEqualTo("/x_seem_cemo/monitoring_order/retrieveDWandMO"))
+          .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""{"result":[]}""")),
+      )
+
+      assertThatThrownBy { fmsClient.getLatestOrderDetails(caseId) }
+        .isInstanceOf(CreateSercoEntityException::class.java)
+        .hasMessage("No payload returned for caseId=$caseId")
+      verifyFailure("retrieve_order_details", "response_error")
+    }
+
+    @Test
     fun `should throw exception and record event for 400 response`() {
       val caseId = "CASE123"
       val expected = FmsRetrieveDWandMO(
@@ -487,6 +579,7 @@ class FmsClientTest : IntegrationTestBase() {
       }
         .isInstanceOf(CreateSercoEntityException::class.java)
         .hasMessageContaining("Invalid request")
+      verifyHttpFailure("retrieve_order_details", HttpStatus.BAD_REQUEST)
     }
 
     @Test
@@ -519,6 +612,7 @@ class FmsClientTest : IntegrationTestBase() {
       }
         .isInstanceOf(CreateSercoEntityException::class.java)
         .hasMessageContaining("Case not found")
+      verifyHttpFailure("retrieve_order_details", HttpStatus.NOT_FOUND)
     }
 
     @Test
@@ -551,6 +645,7 @@ class FmsClientTest : IntegrationTestBase() {
       }
         .isInstanceOf(CreateSercoEntityException::class.java)
         .hasMessageContaining("FMS returned 500")
+      verifyHttpFailure("retrieve_order_details", HttpStatus.INTERNAL_SERVER_ERROR)
     }
   }
 
