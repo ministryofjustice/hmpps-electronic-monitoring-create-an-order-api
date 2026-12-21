@@ -68,15 +68,16 @@ class CreateAndVaryALicenceApiClient(private val createAndVaryALicenceApiWebClie
     createAndVaryALicenceApiWebClient.get()
       .uri("/public/v2/licences/$licenceId/conditions/$conditionId/image-upload")
       .retrieve()
-//      .onStatus(
-//        { status -> status === HttpStatus.BAD_REQUEST },
-//        { clientResponse ->
-//          clientResponse.bodyToMono<ErrorResponse>().map { error ->
-//            DocumentApiBadRequestException(error)
-//          }
-//        },
-//      )
       .toEntityFlux<InputStreamResource>()
+      .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
+      .onErrorResume { e ->
+        log.warn(
+          "CVL call failed to get licence conditions: (status={})",
+          (e as? WebClientResponseException)?.statusCode,
+          e,
+        )
+        Mono.empty()
+      }
       .retryWhen(Retry.fixedDelay(1, Duration.ofMillis(250)))
       .block()
 
