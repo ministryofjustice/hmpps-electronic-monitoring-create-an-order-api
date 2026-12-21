@@ -8,5 +8,5 @@ data class LicenceSummary(
   val id: String,
   val statusCode: String,
   val approvedDateTime: LocalDateTime?,
-  val licenceType: String,
+  val kind: String,
 )

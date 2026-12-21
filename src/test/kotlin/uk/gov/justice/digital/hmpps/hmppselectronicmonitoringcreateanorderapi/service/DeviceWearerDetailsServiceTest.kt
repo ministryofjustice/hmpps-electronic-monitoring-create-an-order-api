@@ -462,7 +462,7 @@ class DeviceWearerDetailsServiceTest {
       ),
       licenceStartDate = Date(),
     )
-    private val summary = LicenceSummary("99", "APPROVED", LocalDateTime.of(2026, 1, 1, 0, 0), "AP")
+    private val summary = LicenceSummary("99", "APPROVED", LocalDateTime.of(2026, 1, 1, 0, 0), "CRD")
 
     @Test
     fun `does not call CVL when the integration is disabled`() {
