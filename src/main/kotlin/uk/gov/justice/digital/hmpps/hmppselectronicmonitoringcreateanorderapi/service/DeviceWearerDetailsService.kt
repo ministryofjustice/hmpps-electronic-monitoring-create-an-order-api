@@ -41,11 +41,13 @@ class DeviceWearerDetailsService(
     if (featureFlags.cvlIntegrationEnabled) {
       try {
         val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
-        val licence = licenceSummary?.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
-        if (licence != null) {
-          val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
-          order.cvlLicenceApproval = licenceSummary.approvedDateTime
-          monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
+        if (licenceSummary != null && licenceSummary.licenceType != "HDC") {
+          val licence = licenceSummary.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
+          if (licence != null) {
+            val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
+            order.cvlLicenceApproval = licenceSummary.approvedDateTime
+            monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
+          }
         }
       } catch (e: BadRequestException) {
         log.debug("Failed to fetch licence conditions.", e)

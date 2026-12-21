@@ -267,7 +267,7 @@ class DeviceWearerDetailsControllerTest : IntegrationTestBase() {
     stubPrisoner(prisonNumber)
     createAndVaryALicenceApi.stubGetLicenceByPrisonNumber(
       prisonNumber,
-      """[{"id": "1", "statusCode": "APPROVED", "approvedDateTime": "2026-11-01T10:00:00"}]""",
+      """[{"id": "1", "statusCode": "APPROVED", "approvedDateTime": "2026-11-01T10:00:00", "licenceType": "AP"}]""",
     )
     createAndVaryALicenceApi.stubGetLicenceConditions(
       "1",
