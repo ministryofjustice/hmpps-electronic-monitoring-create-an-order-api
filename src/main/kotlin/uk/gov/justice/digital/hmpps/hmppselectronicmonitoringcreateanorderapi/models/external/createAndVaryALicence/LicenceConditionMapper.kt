@@ -105,7 +105,6 @@ class LicenceConditionMapper {
                 duration = "At all times (24/7).",
                 name = condition.text,
                 // Set the ZoneId to be the condition id in cvl
-                // TODO: This might be a bad idea, I need to confirm this
                 zoneId = condition.id.toInt(),
                 fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
                 licenceId = licenceId,
@@ -126,7 +125,6 @@ class LicenceConditionMapper {
                 duration = "At all times (24/7).",
                 name = condition.text,
                 // Set the ZoneId to be the condition id in cvl
-                // TODO: This might be a bad idea, I need to confirm this
                 zoneId = condition.id.toInt(),
                 fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
                 licenceId = licenceId,
