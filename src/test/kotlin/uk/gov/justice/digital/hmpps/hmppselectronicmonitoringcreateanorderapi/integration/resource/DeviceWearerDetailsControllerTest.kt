@@ -3,6 +3,8 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.i
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.http.MediaType
 import org.springframework.web.reactive.function.BodyInserters
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.IntegrationTestBase
@@ -22,13 +24,14 @@ class DeviceWearerDetailsControllerTest : IntegrationTestBase() {
     repo.deleteAll()
   }
 
-  @Test
-  fun `returns device wearer details looked up from the order's notifying organisation`() {
+  @ParameterizedTest
+  @EnumSource(value = NotifyingOrganisationDDv5::class, names = ["PRISON", "PROBATION"])
+  fun `returns device wearer details by prison number`(notifyingOrganisation: NotifyingOrganisationDDv5) {
     val order = createOrder()
     val storedOrder = repo.findById(order.id).orElseThrow()
     storedOrder.interestedParties = InterestedParties(
       versionId = storedOrder.versionId,
-      notifyingOrganisation = NotifyingOrganisationDDv5.PRISON.name,
+      notifyingOrganisation = notifyingOrganisation.name,
     )
     repo.save(storedOrder)
 
