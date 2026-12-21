@@ -71,7 +71,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps to curfew monitoring conditions when timetable contains multiple CurfewTimes`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMultipleCurfewTimes)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<CurfewConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -112,7 +112,7 @@ class LicenceConditionMapperTest {
   fun `Does not map curfew timetable when the time is invalid`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsInvalidCurfewTimetableTime)
 
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<CurfewConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -260,7 +260,7 @@ class LicenceConditionMapperTest {
   fun `adds empty curfew condition when listed in restrictions but missing from licence`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMissing)
 
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
 
     val curfewCondition = result.filterIsInstance<CurfewConditions>()
 
