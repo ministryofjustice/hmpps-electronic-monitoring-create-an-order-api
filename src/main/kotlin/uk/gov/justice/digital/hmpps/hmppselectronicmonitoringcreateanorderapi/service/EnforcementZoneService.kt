@@ -36,6 +36,10 @@ class EnforcementZoneService(
     // Remove existing enforcement zone
     if (zone != null) {
       order.enforcementZoneConditions.remove(zone)
+
+      if (zone.fileId != null && zone.fileSource != FileSource.CVL) {
+        webClient.deleteDocument(zone.fileId.toString())
+      }
     }
 
     // Add new enforcement zone
