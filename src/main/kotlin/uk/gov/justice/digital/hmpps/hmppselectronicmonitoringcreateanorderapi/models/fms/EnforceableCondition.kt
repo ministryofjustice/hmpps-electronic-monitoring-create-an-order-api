@@ -11,6 +11,9 @@ data class EnforceableCondition(
   val endDate: String? = null,
 ) {
   @JsonIgnore
+  fun isCurfew(): Boolean = condition == "Curfew with EM"
+
+  @JsonIgnore
   fun isTrail(): Boolean = condition == "Location Monitoring (using Non-Fitted Device)" ||
     condition == "Location Monitoring (Fitted Device)"
 

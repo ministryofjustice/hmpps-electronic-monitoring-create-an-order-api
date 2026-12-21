@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.s
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewReleaseDateConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
@@ -10,6 +11,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateMonitoringConditionsDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -61,6 +63,17 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
 
     conditions.filterIsInstance<CurfewConditions>().firstOrNull()?.let { imported ->
       order.curfewConditions = imported
+      // Where order start date is in the future, populate day of release info
+      if (order.getMonitoringStartDate()?.isAfter(ZonedDateTime.now()) ?: false) {
+        order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
+          versionId = order.versionId,
+          releaseDate = imported.startDate,
+          startTime = "19:00:00",
+          endTime = "07:00:00",
+        )
+      }
+      order.curfewTimeTable.clear()
+      order.curfewTimeTable.addAll(imported.curfewTimetable.orEmpty())
       parent.curfew = true
     }
 
@@ -69,8 +82,16 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
       parent.trail = true
     }
 
-    conditions.filterIsInstance<AlcoholMonitoringConditions>().firstOrNull()?.let { imported ->
-      order.monitoringConditionsAlcohol = imported
+    val alcoholMonitoringConditions = conditions.filterIsInstance<AlcoholMonitoringConditions>()
+    if (alcoholMonitoringConditions.size <= 1) {
+      alcoholMonitoringConditions.firstOrNull()?.let { imported ->
+        order.monitoringConditionsAlcohol = imported
+        parent.alcohol = true
+      }
+    } else {
+      // If more than 1 monitoring condition has been captured from cvl, this is incorrect as only one can be monitored.
+      // Storing 1 empty condition so the user knows monitoring is required but can check which type themselves.
+      order.monitoringConditionsAlcohol = AlcoholMonitoringConditions(versionId = order.versionId)
       parent.alcohol = true
     }
 

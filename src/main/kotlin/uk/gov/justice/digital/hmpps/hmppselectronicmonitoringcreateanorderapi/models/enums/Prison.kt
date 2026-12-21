@@ -146,6 +146,16 @@ enum class Prison(val ids: List<String>, val value: String) {
       RANBY_PRISON,
       SUDBURY_PRISON,
       SWANSEA_PRISON,
+      STOCKEN_PRISON,
+      OAKWOOD_PRISON,
+      STOKE_HEATH_PRISON,
+      FIVE_WELLS_PRISON,
+      WEALSTUN_PRISON,
+      HUMBER_PRISON,
+      THE_MOUNT_PRISON,
+      FOREST_BANK_PRISON,
+      ALTCOURSE_PRISON,
+      PARC_PRISON_AND_YOUNG_OFFENDER_INSTITUTION,
     )
 
     val YOI_PRISONS = listOf(

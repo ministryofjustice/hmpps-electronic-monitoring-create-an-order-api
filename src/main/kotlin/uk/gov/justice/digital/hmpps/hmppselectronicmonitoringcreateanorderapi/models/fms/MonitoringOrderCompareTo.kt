@@ -2,12 +2,16 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.m
 
 import MonitoringOrderChange
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.VariationType
+import java.time.LocalDate
 
-fun MonitoringOrder.compareTo(previous: MonitoringOrder): MonitoringOrderCompareToResult {
+fun MonitoringOrder.compareTo(
+  previous: MonitoringOrder,
+  today: LocalDate = LocalDate.now(FmsDates.londonTimeZone),
+): MonitoringOrderCompareToResult {
   val result = MonitoringOrderCompareToResult()
 
   fun compareField(change: MonitoringOrderChange, new: Any?, old: Any?) {
-    if (old != new) {
+    if (!sameComparisonValue(old, new)) {
       result.addChange(change)
     }
   }
@@ -21,7 +25,7 @@ fun MonitoringOrder.compareTo(previous: MonitoringOrder): MonitoringOrderCompare
   }
 
   fun <T> compareList(change: MonitoringOrderChange, new: List<T>?, old: List<T>?) {
-    if ((old ?: emptyList()) != (new ?: emptyList<T>())) {
+    if (!sameComparisonValue(old ?: emptyList<T>(), new ?: emptyList<T>())) {
       result.addChange(change)
     }
   }
@@ -93,10 +97,14 @@ fun MonitoringOrder.compareTo(previous: MonitoringOrder): MonitoringOrderCompare
     .sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
 
   fun compareCurfewDuration(newList: List<CurfewSchedule>?, oldList: List<CurfewSchedule>?) {
-    val oldByLocation = oldList.orEmpty()
-      .associateBy { it.location?.lowercase() }
-    val newByLocation = newList.orEmpty()
-      .associateBy { it.location?.lowercase() }
+    fun activeByLocation(schedules: List<CurfewSchedule>?): Map<String?, List<Schedule>> = schedules.orEmpty()
+      .filter { it.isActive(today) }
+      .groupBy { it.location?.lowercase() }
+      .mapValues { (_, blocks) -> blocks.flatMap { it.schedule.orEmpty() } }
+      .filterValues { it.isNotEmpty() }
+
+    val oldByLocation = activeByLocation(oldList)
+    val newByLocation = activeByLocation(newList)
 
     val added = newByLocation.keys - oldByLocation.keys
     added.filterNotNull().forEach { location ->
@@ -114,8 +122,8 @@ fun MonitoringOrder.compareTo(previous: MonitoringOrder): MonitoringOrderCompare
       .intersect(newByLocation.keys)
       .filterNotNull()
       .forEach { location ->
-        val oldSchedule = normalizeSchedule(oldByLocation[location]?.schedule)
-        val newSchedule = normalizeSchedule(newByLocation[location]?.schedule)
+        val oldSchedule = normalizeSchedule(oldByLocation[location])
+        val newSchedule = normalizeSchedule(newByLocation[location])
         if (oldSchedule != newSchedule) {
           result.addMessage("Curfew timetable for $location address has been changed")
           result.addOrderVariationType(VariationType.CHANGE_TO_CURFEW_HOURS)
@@ -192,18 +200,21 @@ fun MonitoringOrder.compareTo(previous: MonitoringOrder): MonitoringOrderCompare
   compareField(MonitoringOrderChange.DapolMissedInError, dapolMissedInError, previous.dapolMissedInError)
   compareField(MonitoringOrderChange.InstallAtSourcePilot, installAtSourcePilot, previous.installAtSourcePilot)
 
-  if (listOf(
-      installationAddress1,
-      installationAddress2,
-      installationAddress3,
-      installationAddress4,
-      installationAddressPostcode,
-    ) != listOf(
-      previous.installationAddress1,
-      previous.installationAddress2,
-      previous.installationAddress3,
-      previous.installationAddress4,
-      previous.installationAddressPostcode,
+  if (!sameComparisonValue(
+      listOf(
+        installationAddress1,
+        installationAddress2,
+        installationAddress3,
+        installationAddress4,
+        installationAddressPostcode,
+      ),
+      listOf(
+        previous.installationAddress1,
+        previous.installationAddress2,
+        previous.installationAddress3,
+        previous.installationAddress4,
+        previous.installationAddressPostcode,
+      ),
     )
   ) {
     result.addMessage(MonitoringOrderChange.InstallationAddress.message)

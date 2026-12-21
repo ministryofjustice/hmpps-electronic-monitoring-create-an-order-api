@@ -13,6 +13,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.CivilAndCountyCourtArgumentsProvider
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.CrownCourtArgumentsProvider
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.FamilyCourtArgumentsProvider
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.InstallAtSourcePilotPrisonArgumentsProvider
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.MagistratesCourtArgumentsProvider
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.MilitaryCourtArgumentsProvider
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.model.fms.argumentsProvider.NotifyingOrganisationArgumentsProvider
@@ -1074,8 +1075,9 @@ class MonitoringOrderTest : OrderTestBase() {
       assertThat(fmsMonitoringOrder.tagAtSource).isEqualTo("true")
     }
 
-    @Test
-    fun `It should correctly map Install At Source Pilot when installation location is a prison but not in pilot`() {
+    @ParameterizedTest(name = "it should map Install At Source Pilot - {0} -> {1}")
+    @ArgumentsSource(InstallAtSourcePilotPrisonArgumentsProvider::class)
+    fun `It should correctly map Install At Source Pilot `(prison: Prison, installAtSourcePilot: Boolean) {
       val installationLocation = InstallationLocation(
         versionId = UUID.randomUUID(),
         location = InstallationLocationType.PRISON,
@@ -1101,7 +1103,7 @@ class MonitoringOrderTest : OrderTestBase() {
         dataDictionaryVersion = DataDictionaryVersion.DDV6,
         interestedParties = createInterestedParty(
           NotifyingOrganisationDDv5.PRISON.name,
-          Prison.BRONZEFIELD_PRISON.name,
+          prison.name,
         ),
         addresses = mutableListOf(installationAddress),
         monitoringConditions = createMonitoringConditions(trail = true, alcohol = false),
@@ -1114,49 +1116,8 @@ class MonitoringOrderTest : OrderTestBase() {
       val featureFlags = FeatureFlags(ddV6CourtMappings = true, dataDictionaryVersion = DataDictionaryVersion.DDV6)
       val fmsMonitoringOrder = MonitoringOrder.fromOrder(order, null, featureFlags, FmsOrderSource.CEMO)
 
-      assertThat(fmsMonitoringOrder.installAtSourcePilot).isEqualTo("false")
-      assertThat(fmsMonitoringOrder.tagAtSource).isEqualTo("true")
-    }
-
-    @Test
-    fun `It should correctly map Install At Source Pilot when installation location is a prison in the pilot`() {
-      val installationLocation = InstallationLocation(
-        versionId = UUID.randomUUID(),
-        location = InstallationLocationType.PRISON,
-      )
-      val installationAppointment = InstallationAppointment(
-        versionId = UUID.randomUUID(),
-        placeName = "Mock Place",
-        appointmentDate = ZonedDateTime.of(2026, 10, 1, 10, 30, 0, 0, ZoneId.of("Europe/London")),
-      )
-      val trailMonitoringConditions = TrailMonitoringConditions(
-        versionId = UUID.randomUUID(),
-        startDate = ZonedDateTime.now(),
-        endDate = ZonedDateTime.now().plusMonths(1),
-      )
-
-      val installationAddress = createAddress(
-        addressType = AddressType.INSTALLATION,
-        addressLine1 = "Installation Line 1",
-        postcode = "Installation Post code",
-      )
-
-      val order = createOrder(
-        dataDictionaryVersion = DataDictionaryVersion.DDV6,
-        interestedParties = createInterestedParty(NotifyingOrganisationDDv5.PRISON.name, Prison.SWANSEA_PRISON.name),
-        addresses = mutableListOf(installationAddress),
-        monitoringConditions = createMonitoringConditions(trail = true, alcohol = false),
-        installationLocation = installationLocation,
-        trailMonitoringConditions = trailMonitoringConditions,
-      )
-
-      order.installationAppointment = installationAppointment
-
-      val featureFlags = FeatureFlags(ddV6CourtMappings = true, dataDictionaryVersion = DataDictionaryVersion.DDV6)
-      val fmsMonitoringOrder = MonitoringOrder.fromOrder(order, null, featureFlags, FmsOrderSource.CEMO)
-
-      assertThat(fmsMonitoringOrder.installAtSourcePilot).isEqualTo("true")
-      assertThat(fmsMonitoringOrder.tagAtSource).isEqualTo("false")
+      assertThat(fmsMonitoringOrder.installAtSourcePilot).isEqualTo(installAtSourcePilot.toString())
+      assertThat(fmsMonitoringOrder.tagAtSource).isEqualTo((!installAtSourcePilot).toString())
     }
 
     @Test

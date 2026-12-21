@@ -128,7 +128,7 @@ fun DeviceWearer.Companion.fromOrder(
 }
 
 private fun getPhoneNumber(order: Order): String? {
-  if (order.contactDetails?.contactNumber == null) {
+  if (order.contactDetails?.contactNumber == null || order.contactDetails?.phoneNumberAvailable == false) {
     return null
   }
   return PhoneNumberFormatter.formatAsInternationalDirectDialingNumber(order.contactDetails!!.contactNumber!!)

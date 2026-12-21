@@ -445,6 +445,7 @@ class FmsClientTest : IntegrationTestBase() {
         caseId = "CASE123",
         deviceWearer = DeviceWearer(),
         monitoringOrder = MonitoringOrder(),
+        linkedDualTagCase = "ALCOHOL_CASE123",
       )
 
       sercoAuthApi.stubGrantToken()
