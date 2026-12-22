@@ -41,7 +41,7 @@ class DeviceWearerDetailsService(
     if (featureFlags.cvlIntegrationEnabled) {
       try {
         val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
-        if (licenceSummary != null && licenceSummary.kind != "HDC") {
+        if (licenceSummary != null && licenceSummary.kind !in arrayListOf("HDC", "HDC_VARIATION")) {
           val licence = licenceSummary.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
           if (licence != null) {
             val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)

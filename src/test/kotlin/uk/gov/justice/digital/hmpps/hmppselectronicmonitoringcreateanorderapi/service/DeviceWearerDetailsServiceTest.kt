@@ -570,5 +570,19 @@ class DeviceWearerDetailsServiceTest {
       verify(cvlApi, never()).getLicenceByCrn(any())
       verify(cvlApi, never()).getLicenceConditions(any())
     }
+
+    @Test
+    fun `Does not import licence conditions from cvl when licenceType is HDC_VARIATION`() {
+      val hdcSummary = LicenceSummary("99", "APPROVED", LocalDateTime.of(2026, 1, 1, 0, 0), "HDC_VARIATION")
+      mockOrder.interestedParties!!.notifyingOrganisation = NotifyingOrganisationDDv5.PRISON.name
+      whenever(featureFlags.cvlIntegrationEnabled).thenReturn(true)
+      whenever(cvlApi.getLicenceByPrisonNumber("A1234BC")).thenReturn(hdcSummary)
+
+      assertNull(mockOrder.cvlLicenceApproval)
+      service.storeDetails("A1234BC", mockOrderId, mockUsername)
+      assertNull(mockOrder.cvlLicenceApproval)
+      verify(cvlApi, never()).getLicenceByCrn(any())
+      verify(cvlApi, never()).getLicenceConditions(any())
+    }
   }
 }
