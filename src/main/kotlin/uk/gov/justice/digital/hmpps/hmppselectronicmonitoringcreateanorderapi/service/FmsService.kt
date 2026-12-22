@@ -42,6 +42,7 @@ class FmsService(
   val eventService: EventService,
   val fmsOrderDetailsRepository: FmsOrderDetailsRepository,
   private val statusUpdateRepo: StatusUpdateRepository,
+  private val featureFlagService: FeatureFlagService,
 ) {
 
   private val orderSubmissionStrategy = FmsOrderSubmissionStrategy(
@@ -61,10 +62,11 @@ class FmsService(
     repo,
     fmsOrderDetailsRepository,
     statusUpdateRepo,
+    featureFlagService,
   )
 
   fun getLatestOrderVersion(order: Order): OrderVersion? {
-    if (featureFlags.getApiEnabled) {
+    if (featureFlagService.isGetApiEnabled()) {
       val caseId = variationSubmissionStrategy.getOriginalNewOrderCaseId(order)
       if (!caseId.isNullOrBlank()) {
         try {
