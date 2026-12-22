@@ -6,6 +6,7 @@ generic-service:
     host: hmpps-electronic-monitoring-create-an-order-api.hmpps.service.justice.gov.uk
 
   env:
+    FEATURE_FLAGS_URL: "https://feature-toggles.hmpps.service.justice.gov.uk"
     HMPPS_AUTH_URL: "https://sign-in.hmpps.service.justice.gov.uk/auth"
     DOCUMENT_MANAGEMENT_URL: "https://document-api.hmpps.service.justice.gov.uk/"
     SENTRY_ENVIRONMENT: prod
