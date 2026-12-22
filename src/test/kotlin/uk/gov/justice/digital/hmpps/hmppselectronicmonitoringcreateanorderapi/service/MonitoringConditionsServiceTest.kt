@@ -714,6 +714,35 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
     }
   }
 
+  @Test
+  fun `applyImportedConditions creates empty mandatory attendance conditcion`() {
+    val start = ZonedDateTime.now().minusDays(10)
+    val importedMandatoryAttendanceCondition = MandatoryAttendanceConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      purpose = "",
+      appointmentDay = "",
+      startTime = "",
+      endTime = "",
+      addressLine1 = "",
+      addressLine2 = "",
+    )
+
+    mockOrder.recalculateMonitoringStartEndDate()
+    service.applyImportedConditions(mockOrder, listOf(importedMandatoryAttendanceCondition))
+
+    assertThat(mockOrder.mandatoryAttendanceConditions).isNotNull
+    val mandatoryAttendanceCondition = mockOrder.mandatoryAttendanceConditions[0]
+    assertThat(mandatoryAttendanceCondition.startDate).isEqualTo(start)
+    assertThat(mandatoryAttendanceCondition.endDate).isNull()
+    assertThat(mandatoryAttendanceCondition.purpose).isEqualTo("")
+    assertThat(mandatoryAttendanceCondition.appointmentDay).isEqualTo("")
+    assertThat(mandatoryAttendanceCondition.startTime).isEqualTo("")
+    assertThat(mandatoryAttendanceCondition.endTime).isEqualTo("")
+    assertThat(mandatoryAttendanceCondition.addressLine1).isEqualTo("")
+    assertThat(mandatoryAttendanceCondition.addressLine2).isEqualTo("")
+  }
+
   private fun generateCurfewTimetable(startTime: String, endTime: String): MutableList<CurfewTimeTable> {
     val result = mutableListOf<CurfewTimeTable>()
     for (day in DayOfWeek.entries) {

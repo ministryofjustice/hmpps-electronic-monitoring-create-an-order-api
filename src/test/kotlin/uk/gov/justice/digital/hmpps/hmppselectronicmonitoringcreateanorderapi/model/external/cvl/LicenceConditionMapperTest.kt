@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MandatoryAttendanceConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
@@ -192,5 +193,29 @@ class LicenceConditionMapperTest {
 
     assertThat(curfewCondition[0].versionId.toString()).isEqualTo(versionId.toString())
     assertThat(curfewCondition[0].endDate).isNull()
+  }
+
+  @Test
+  fun `adds empty mandatory attendance when listed in restrictions`() {
+    val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
+
+    val result = LicenceConditionMapper().map(licence, versionId)
+
+    val mandatoryAttendance = result.filterIsInstance<MandatoryAttendanceConditions>()
+
+    assertThat(mandatoryAttendance).hasSize(1)
+    assertThat(result.filterIsInstance<TrailMonitoringConditions>()).hasSize(1)
+
+    assertThat(mandatoryAttendance[0].versionId.toString()).isEqualTo(versionId.toString())
+    assertThat(
+      mandatoryAttendance[0].startDate,
+    ).isEqualTo(LocalDate.parse("2026-12-01").atStartOfDay(ZoneId.of("Europe/London")))
+    assertThat(mandatoryAttendance[0].endDate).isNull()
+    assertThat(mandatoryAttendance[0].purpose).isEqualTo("")
+    assertThat(mandatoryAttendance[0].appointmentDay).isEqualTo("")
+    assertThat(mandatoryAttendance[0].startTime).isEqualTo("")
+    assertThat(mandatoryAttendance[0].endTime).isEqualTo("")
+    assertThat(mandatoryAttendance[0].addressLine1).isEqualTo("")
+    assertThat(mandatoryAttendance[0].addressLine2).isEqualTo("")
   }
 }

@@ -5,6 +5,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewReleaseDateConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MandatoryAttendanceConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
@@ -102,6 +103,11 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
       order.enforcementZoneConditions.add(zone)
     }
     parent.exclusionZone = true
+
+    conditions.filterIsInstance<MandatoryAttendanceConditions>().firstOrNull()?.let { imported ->
+      order.mandatoryAttendanceConditions.add(imported)
+      parent.mandatoryAttendance = true
+    }
 
     order.recalculateMonitoringStartEndDate()
   }
