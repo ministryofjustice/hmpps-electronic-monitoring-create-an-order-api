@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -46,7 +47,7 @@ class LicenceConditionMapper {
     private val log = LoggerFactory.getLogger(this::class.java)
   }
 
-  fun map(licence: Licence, versionId: UUID): List<MonitoringCondition> {
+  fun map(licence: Licence, versionId: UUID, licenceId: String): List<MonitoringCondition> {
     val additionalConditions = licence.conditions.ap?.additional.orEmpty()
     val result = mutableListOf<MonitoringCondition>()
     val electronicMonitoringParentCondition = additionalConditions
@@ -103,6 +104,11 @@ class LicenceConditionMapper {
                 description = condition.text,
                 duration = "At all times (24/7).",
                 name = condition.text,
+                // Set the ZoneId to be the condition id in cvl
+                zoneId = condition.id.toInt(),
+                fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (condition.hasImageUpload) "filename-${condition.id}" else null,
               ),
             )
           }
@@ -118,6 +124,11 @@ class LicenceConditionMapper {
                 description = condition.text,
                 duration = "At all times (24/7).",
                 name = condition.text,
+                // Set the ZoneId to be the condition id in cvl
+                zoneId = condition.id.toInt(),
+                fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (condition.hasImageUpload) "filename-${condition.id}" else null,
               ),
             )
           }

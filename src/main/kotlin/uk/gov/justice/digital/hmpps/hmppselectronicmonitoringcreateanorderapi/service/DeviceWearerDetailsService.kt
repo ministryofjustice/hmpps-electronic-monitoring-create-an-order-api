@@ -43,7 +43,11 @@ class DeviceWearerDetailsService(
         val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
         val licence = licenceSummary?.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
         if (licence != null) {
-          val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
+          val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(
+            licence,
+            order.versionId,
+            licenceSummary.id,
+          )
           order.cvlLicenceApproval = licenceSummary.approvedDateTime
           monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
         }

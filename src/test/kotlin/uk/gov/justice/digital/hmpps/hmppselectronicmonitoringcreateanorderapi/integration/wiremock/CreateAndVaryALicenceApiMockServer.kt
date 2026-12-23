@@ -73,6 +73,19 @@ class CreateAndVaryALicenceApiMockServer : WireMockServer(WIREMOCK_PORT) {
     )
   }
 
+  fun stubGetImageUpload(licenceId: String, conditionId: String, filename: String, contentType: String) {
+    stubFor(
+      get(urlPathTemplate("/public/v2/licences/$licenceId/conditions/$conditionId/image-upload"))
+        .willReturn(
+          aResponse()
+            .withHeader("Content-Type", contentType)
+            .withHeader("content-disposition", "inline; filename=\"$filename\"; filename*=UTF-8''$filename")
+            .withBodyFile(filename)
+            .withStatus(200),
+        ),
+    )
+  }
+
   fun stubGetLicenceConditionsError(licenceId: String, status: Int) {
     stubFor(
       get(urlPathTemplate("/public/v2/licences/id/$licenceId"))

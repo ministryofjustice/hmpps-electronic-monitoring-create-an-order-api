@@ -49,6 +49,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsOrderDetailsRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.FmsSubmissionResultRepository
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.repository.StatusUpdateRepository
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.EnforcementZoneFileService
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.service.FeatureFlagService
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.utilities.TestUtilities
 import java.time.ZonedDateTime
@@ -60,6 +61,7 @@ class FmsVariationSubmissionStrategyTest {
   private lateinit var strategy: FmsVariationSubmissionStrategy
   private lateinit var mockClient: FmsClient
   private lateinit var mockDocumentApiClient: DocumentApiClient
+  private lateinit var mockEnforcementZoneFileService: EnforcementZoneFileService
   private lateinit var objectMapper: ObjectMapper
   private lateinit var repo: FmsSubmissionResultRepository
   private lateinit var fmsOrderDetailsRepository: FmsOrderDetailsRepository
@@ -77,6 +79,7 @@ class FmsVariationSubmissionStrategyTest {
   fun setUp() {
     mockClient = mock(FmsClient::class.java)
     mockDocumentApiClient = mock(DocumentApiClient::class.java)
+    mockEnforcementZoneFileService = mock(EnforcementZoneFileService::class.java)
     objectMapper = JsonMapper.builder()
       .configure(MapperFeature.DEFAULT_VIEW_INCLUSION, true)
       .build()
@@ -107,6 +110,7 @@ class FmsVariationSubmissionStrategyTest {
         objectMapper,
         mockClient,
         mockDocumentApiClient,
+        mockEnforcementZoneFileService,
         mockFeatureFlags,
         repo,
         fmsOrderDetailsRepository,
@@ -138,6 +142,7 @@ class FmsVariationSubmissionStrategyTest {
         objectMapper,
         mockClient,
         mockDocumentApiClient,
+        mockEnforcementZoneFileService,
         FeatureFlags(
           dataDictionaryVersion = DataDictionaryVersion.DDV6,
           ddV6CourtMappings = false,
@@ -730,6 +735,7 @@ class FmsVariationSubmissionStrategyTest {
       objectMapper,
       mockClient,
       mockDocumentApiClient,
+      mockEnforcementZoneFileService,
       FeatureFlags(
         dataDictionaryVersion = DataDictionaryVersion.DDV6,
         ddV6CourtMappings = true,
