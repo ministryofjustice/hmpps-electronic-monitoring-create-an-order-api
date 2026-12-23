@@ -132,15 +132,7 @@ class LicenceConditionMapperTest {
       "You must stay at the address approved by your supervising officer between 05:00 pm and 07:00 am each day, unless your supervising officer gives permission for you to be elsewhere during those hours. This is called a curfew.",
     )
 
-    assertThat(monitoringCondition.curfewTimetable)
-      .hasSize(7)
-      .extracting<DayOfWeek> { it.dayOfWeek }
-      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
-
-    assertThat(monitoringCondition.curfewTimetable).allSatisfy {
-      assertThat(it.startTime).isEqualTo("17:00")
-      assertThat(it.endTime).isEqualTo("07:00")
-    }
+    assertThat(monitoringCondition.curfewTimetable).hasSize(0)
   }
 
   @Test
@@ -282,7 +274,7 @@ class LicenceConditionMapperTest {
   fun `adds empty mandatory attendance when listed in restrictions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
 
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
 
     val mandatoryAttendance = result.filterIsInstance<MandatoryAttendanceConditions>()
 

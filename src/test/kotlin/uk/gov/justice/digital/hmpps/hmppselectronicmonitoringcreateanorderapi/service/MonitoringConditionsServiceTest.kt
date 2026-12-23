@@ -20,6 +20,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.OrderVersion
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.Cohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateMonitoringConditionsDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
@@ -619,7 +620,7 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
   }
 
   @Test
-  fun `applyImportedConditions for a prison or youth creates a curfew on day of release`() {
+  fun `applyImportedConditions for a prison creates a curfew on day of release`() {
     val start = ZonedDateTime.now().plusDays(10)
     val end = start.plusDays(100)
     val importedCurfewCondition = CurfewConditions(
@@ -630,6 +631,7 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
     )
 
+    mockOrder.ownerCohort = Cohort.PRISON.name
     service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
 
     // Curfew Conditions
@@ -657,6 +659,150 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
   }
 
   @Test
+  fun `applyImportedConditions for Probation does not create a curfew on day of release`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    mockOrder.ownerCohort = Cohort.PROBATION.name
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
+  @Test
+  fun `applyImportedConditions for Home Office does not create a curfew on day of release`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    mockOrder.ownerCohort = Cohort.HOME_OFFICE.name
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
+  @Test
+  fun `applyImportedConditions for Court does not create a curfew on day of release`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    mockOrder.ownerCohort = Cohort.COURT.name
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
+  @Test
+  fun `applyImportedConditions for Other does not create a curfew on day of release`() {
+    val start = ZonedDateTime.now().plusDays(10)
+    val end = start.plusDays(100)
+    val importedCurfewCondition = CurfewConditions(
+      versionId = mockOrder.versionId,
+      startDate = start,
+      endDate = end,
+      curfewDescription = "from cvl",
+      curfewTimetable = generateCurfewTimetable("19:00", "5:00"),
+    )
+
+    mockOrder.ownerCohort = Cohort.OTHER.name
+    service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
+
+    // Curfew Conditions
+    assertThat(mockOrder.curfewConditions).isNotNull
+    assertThat(mockOrder.curfewConditions!!.startDate).isEqualTo(start)
+    assertThat(mockOrder.curfewConditions!!.endDate).isEqualTo(end)
+    assertThat(mockOrder.curfewConditions!!.curfewDescription).isEqualTo("from cvl")
+
+    // Curfew Release Conditions
+    assertThat(mockOrder.curfewReleaseDateConditions).isNull()
+
+    // Curfew Timetable
+    assertThat(mockOrder.curfewTimeTable)
+      .hasSize(7)
+      .extracting<DayOfWeek> { it.dayOfWeek }
+      .containsExactlyInAnyOrderElementsOf(DayOfWeek.entries)
+
+    assertThat(mockOrder.curfewTimeTable).allSatisfy {
+      assertThat(it.startTime).isEqualTo("19:00")
+      assertThat(it.endTime).isEqualTo("5:00")
+    }
+  }
+
+  @Test
   fun `applyImportedConditions creates a curfew on day of release but is missing curfew timetable`() {
     val start = ZonedDateTime.now().plusDays(10)
     val end = start.plusDays(100)
@@ -667,6 +813,7 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
       curfewDescription = "from cvl",
     )
 
+    mockOrder.ownerCohort = Cohort.PRISON.name
     service.applyImportedConditions(mockOrder, listOf(importedCurfewCondition))
 
     // Curfew Conditions

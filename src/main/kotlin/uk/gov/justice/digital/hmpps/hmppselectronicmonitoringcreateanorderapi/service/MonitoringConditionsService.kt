@@ -9,6 +9,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.Order
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.auth.Cohort
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateMonitoringConditionsDto
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AddressType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
@@ -64,8 +65,10 @@ class MonitoringConditionsService : OrderSectionServiceBase() {
 
     conditions.filterIsInstance<CurfewConditions>().firstOrNull()?.let { imported ->
       order.curfewConditions = imported
-      // Where order start date is in the future, populate day of release info
-      if (order.getMonitoringStartDate()?.isAfter(ZonedDateTime.now()) ?: false) {
+      // Where order start date is in the future and cohort is Prison, populate day of release info
+      if (order.ownerCohort == Cohort.PRISON.name &&
+        order.getMonitoringStartDate()?.isAfter(ZonedDateTime.now()) ?: false
+      ) {
         order.curfewReleaseDateConditions = CurfewReleaseDateConditions(
           versionId = order.versionId,
           releaseDate = imported.startDate,
