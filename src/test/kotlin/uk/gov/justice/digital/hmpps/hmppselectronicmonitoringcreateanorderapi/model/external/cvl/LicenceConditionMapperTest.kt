@@ -38,7 +38,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps to curfew monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<CurfewConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -71,7 +71,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps to curfew monitoring conditions when timetable contains multiple CurfewTimes`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMultipleCurfewTimes)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<CurfewConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -112,7 +112,7 @@ class LicenceConditionMapperTest {
   fun `Does not map curfew timetable when the time is invalid`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsInvalidCurfewTimetableTime)
 
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<CurfewConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -139,7 +139,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps to trail monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<TrailMonitoringConditions>()
 
     assertThat(monitoringConditions).hasSize(1)
@@ -157,7 +157,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps to alcohol level and abstinence monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<AlcoholMonitoringConditions>()
 
     assertThat(monitoringConditions).hasSize(2)
@@ -195,7 +195,7 @@ class LicenceConditionMapperTest {
   @Test
   fun `maps restriction to enforcement monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>()
 
     assertThat(monitoringConditions).hasSize(2)
@@ -214,12 +214,13 @@ class LicenceConditionMapperTest {
     assertThat(monitoringCondition.description).isEqualTo(
       "Not to leave the area as defined by the attached map without the prior approval of your supervising officer.",
     )
+    assertThat(monitoringCondition.zoneId).isEqualTo(0)
   }
 
   @Test
   fun `maps exclusion with text to enforcement monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditions)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
     val monitoringConditions = result.filterIsInstance<EnforcementZoneConditions>().filter {
       it.zoneType ==
         EnforcementZoneType.EXCLUSION
@@ -243,12 +244,14 @@ class LicenceConditionMapperTest {
     assertThat(
       monitoringCondition.description,
     ).isEqualTo("Not to enter test without the prior approval of your supervising officer.")
+
+    assertThat(monitoringCondition.zoneId).isEqualTo(231)
   }
 
   @Test
   fun `maps a licence which contains no electronic monitoring conditions`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsWithoutEM)
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
 
     assertThat(result).hasSize(0)
   }
@@ -257,7 +260,7 @@ class LicenceConditionMapperTest {
   fun `adds empty curfew condition when listed in restrictions but missing from licence`() {
     val licence = jacksonObjectMapper().readValue<Licence>(licenceConditionsMissing)
 
-    val result = LicenceConditionMapper().map(licence, versionId)
+    val result = LicenceConditionMapper().map(licence, versionId, "1")
 
     val curfewCondition = result.filterIsInstance<CurfewConditions>()
 

@@ -42,11 +42,15 @@ class DeviceWearerDetailsService(
       try {
         val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
         if (licenceSummary != null && licenceSummary.kind !in arrayListOf("HDC", "HDC_VARIATION")) {
-          val licence = licenceSummary.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
-          if (licence != null) {
-            val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(licence, order.versionId)
-            order.cvlLicenceApproval = licenceSummary.approvedDateTime
-            monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
+        val licence = licenceSummary?.let { createAndVaryALicenceApi.getLicenceConditions(it.id) }
+        if (licence != null) {
+          val monitoringConditions: List<MonitoringCondition> = licenceConditionMapper.map(
+            licence,
+            order.versionId,
+            licenceSummary.id,
+          )
+          order.cvlLicenceApproval = licenceSummary.approvedDateTime
+          monitoringConditionsService.applyImportedConditions(order, monitoringConditions)
           }
         }
       } catch (e: BadRequestException) {
