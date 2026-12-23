@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import net.minidev.json.annotate.JsonIgnore
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
 import java.time.ZonedDateTime
 import java.util.*
@@ -60,4 +61,11 @@ data class EnforcementZoneConditions(
   @ManyToOne(optional = true)
   @JoinColumn(name = "VERSION_ID", updatable = false, insertable = false)
   private val version: OrderVersion? = null,
+
+  @Column(name = "FILE_SOURCE", nullable = true)
+  @Enumerated(EnumType.STRING)
+  var fileSource: FileSource? = null,
+
+  @Column(name = "FILE_LOCATION", nullable = true)
+  var licenceId: String? = null,
 ) : MonitoringCondition

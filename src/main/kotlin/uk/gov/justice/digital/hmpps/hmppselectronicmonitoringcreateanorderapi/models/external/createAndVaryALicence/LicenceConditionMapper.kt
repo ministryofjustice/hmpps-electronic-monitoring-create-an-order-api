@@ -1,5 +1,6 @@
 package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.external.createAndVaryALicence
 
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.AlcoholMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
@@ -9,10 +10,14 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.FileSource
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.interfaces.MonitoringCondition
 import java.time.DayOfWeek
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.*
 
 /**
@@ -41,9 +46,10 @@ enum class CvlConditionCode(val code: String, val restrictionCode: String) {
 class LicenceConditionMapper {
   private companion object {
     const val ELECTRONIC_MONITORING_RESTRICTIONS_CODE = "fd129172-bdd3-4d97-a4a0-efd7b47a49d4"
+    private val log = LoggerFactory.getLogger(this::class.java)
   }
 
-  fun map(licence: Licence, versionId: UUID): List<MonitoringCondition> {
+  fun map(licence: Licence, versionId: UUID, licenceId: String): List<MonitoringCondition> {
     val additionalConditions = licence.conditions.ap?.additional.orEmpty()
     val result = mutableListOf<MonitoringCondition>()
     val electronicMonitoringParentCondition = additionalConditions
@@ -100,6 +106,11 @@ class LicenceConditionMapper {
                 description = condition.text,
                 duration = "At all times (24/7).",
                 name = condition.text,
+                // Set the ZoneId to be the condition id in cvl
+                zoneId = condition.id.toInt(),
+                fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (condition.hasImageUpload) "filename-${condition.id}" else null,
               ),
             )
           }
@@ -115,6 +126,11 @@ class LicenceConditionMapper {
                 description = condition.text,
                 duration = "At all times (24/7).",
                 name = condition.text,
+                // Set the ZoneId to be the condition id in cvl
+                zoneId = condition.id.toInt(),
+                fileSource = if (condition.hasImageUpload) FileSource.CVL else null,
+                licenceId = licenceId,
+                fileName = if (condition.hasImageUpload) "filename-${condition.id}" else null,
               ),
             )
           }
@@ -137,20 +153,35 @@ class LicenceConditionMapper {
     val result = mutableListOf<CurfewTimeTable>()
     for (day in DayOfWeek.entries) {
       for ((startTime, endTime) in curfewTimes) {
-        result.add(
-          CurfewTimeTable(
-            versionId = versionId,
-            dayOfWeek = day,
-            startTime = startTime,
-            endTime = endTime,
-            curfewAddress = "PRIMARY_ADDRESS",
-          ),
-        )
+        val formattedStartTime = formatTime(startTime)
+        val formattedEndTime = formatTime(endTime)
+        // If the formatted start and end time are null, this means they were missing or invalid and so should not be added.
+        if (formattedStartTime != null && formattedEndTime != null) {
+          result.add(
+            CurfewTimeTable(
+              versionId = versionId,
+              dayOfWeek = day,
+              startTime = formattedStartTime,
+              endTime = formattedEndTime,
+              curfewAddress = "PRIMARY_ADDRESS",
+            ),
+          )
+        }
       }
     }
     return result
   }
 
+  private fun formatTime(timeStr: String?): String? {
+    val time =
+      try {
+        LocalTime.parse(timeStr ?: "")
+      } catch (e: DateTimeParseException) {
+        log.debug("Unable to convert time format: {}", e.message)
+        return null
+      }
+    return time.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+  }
   private fun addEmptyConditionsForMissingRestrictions(
     restrictions: List<String>,
     result: MutableList<MonitoringCondition>,

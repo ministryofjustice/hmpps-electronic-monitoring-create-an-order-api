@@ -34,6 +34,7 @@ import java.util.UUID
 class FmsService(
   val fmsClient: FmsClient,
   val documentApiClient: DocumentApiClient,
+  val enforcementZoneFileService: EnforcementZoneFileService,
   val objectMapper: ObjectMapper,
   val repo: FmsSubmissionResultRepository,
   @param:Value("\${toggle.common-platform.fms-integration.enabled:false}") val cpFmsIntegrationEnabled: Boolean,
@@ -41,12 +42,14 @@ class FmsService(
   val eventService: EventService,
   val fmsOrderDetailsRepository: FmsOrderDetailsRepository,
   private val statusUpdateRepo: StatusUpdateRepository,
+  private val featureFlagService: FeatureFlagService,
 ) {
 
   private val orderSubmissionStrategy = FmsOrderSubmissionStrategy(
     this.objectMapper,
     this.fmsClient,
     this.documentApiClient,
+    this.enforcementZoneFileService,
     featureFlags,
   )
 
@@ -54,14 +57,16 @@ class FmsService(
     this.objectMapper,
     this.fmsClient,
     this.documentApiClient,
+    this.enforcementZoneFileService,
     featureFlags,
     repo,
     fmsOrderDetailsRepository,
     statusUpdateRepo,
+    featureFlagService,
   )
 
   fun getLatestOrderVersion(order: Order): OrderVersion? {
-    if (featureFlags.getApiEnabled) {
+    if (featureFlagService.isGetApiEnabled()) {
       val caseId = variationSubmissionStrategy.getOriginalNewOrderCaseId(order)
       if (!caseId.isNullOrBlank()) {
         try {
