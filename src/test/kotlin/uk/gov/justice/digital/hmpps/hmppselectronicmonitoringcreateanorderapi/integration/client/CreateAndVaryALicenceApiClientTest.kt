@@ -36,7 +36,7 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
   @Autowired
   lateinit var createAndVaryALicenceApiClient: CreateAndVaryALicenceApiClient
 
-  val licences = listOf(LicenceSummary("999999", "APPROVED", LocalDateTime.of(2020, 1, 1, 1, 1)))
+  val licences = listOf(LicenceSummary("999999", "APPROVED", LocalDateTime.of(2020, 1, 1, 1, 1), "CRD"))
 
   private val licenceConditions =
     this::class.java.getResource("/fixtures/cvl/licenceConditionsWithEM.json")!!.readText()
@@ -77,9 +77,9 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
     @Test
     fun `it calls the get by crn endpoint and returns the latest approved licence`() {
       val licencesList = listOf(
-        LicenceSummary("999997", "APPROVED", LocalDateTime.of(2025, 1, 1, 1, 1)),
-        LicenceSummary("999998", "IN_PROGRESS", LocalDateTime.of(2027, 1, 1, 1, 1)),
-        LicenceSummary("999999", "APPROVED", LocalDateTime.of(2026, 1, 1, 1, 1)),
+        LicenceSummary("999997", "APPROVED", LocalDateTime.of(2025, 1, 1, 1, 1), "CRD"),
+        LicenceSummary("999998", "IN_PROGRESS", LocalDateTime.of(2027, 1, 1, 1, 1), "CRD"),
+        LicenceSummary("999999", "APPROVED", LocalDateTime.of(2026, 1, 1, 1, 1), "CRD"),
       )
 
       createAndVaryALicenceApi.stubGetLicenceByCrn(
@@ -111,9 +111,9 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
     @Test
     fun `it calls the get by prisonNumber endpoint and returns the latest approved licence`() {
       val licencesList = listOf(
-        LicenceSummary("999997", "APPROVED", LocalDateTime.of(2025, 1, 1, 1, 1)),
-        LicenceSummary("999998", "IN_PROGRESS", LocalDateTime.of(2027, 1, 1, 1, 1)),
-        LicenceSummary("999999", "APPROVED", LocalDateTime.of(2026, 1, 1, 1, 1)),
+        LicenceSummary("999997", "APPROVED", LocalDateTime.of(2025, 1, 1, 1, 1), "CRD"),
+        LicenceSummary("999998", "IN_PROGRESS", LocalDateTime.of(2027, 1, 1, 1, 1), "CRD"),
+        LicenceSummary("999999", "APPROVED", LocalDateTime.of(2026, 1, 1, 1, 1), "CRD"),
       )
 
       createAndVaryALicenceApi.stubGetLicenceByPrisonNumber(
@@ -179,7 +179,7 @@ class CreateAndVaryALicenceApiClientTest : IntegrationTestBase() {
       createAndVaryALicenceApi.stubGetLicenceByCrn(
         crn = "X123456",
         jacksonObjectMapper().writeValueAsString(
-          listOf(LicenceSummary("1", "IN_PROGRESS", LocalDateTime.of(2026, 1, 1, 1, 1))),
+          listOf(LicenceSummary("1", "IN_PROGRESS", LocalDateTime.of(2026, 1, 1, 1, 1), "CRD")),
         ),
       )
 
