@@ -2,11 +2,15 @@ package uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.r
 
 import jakarta.validation.Valid
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -53,5 +57,21 @@ class EnforcementZoneController(@Autowired val enforcementZoneService: Enforceme
     val username = authentication.name
     enforcementZoneService.uploadEnforcementZoneAttachment(orderId, username, zoneId, file)
     return ResponseEntity(HttpStatus.OK)
+  }
+
+  @GetMapping("/orders/{orderId}/enforcementZone/{zoneId}/raw")
+  fun downloadEnforcementZoneFile(
+    @PathVariable orderId: UUID,
+    @PathVariable zoneId: Int,
+    authentication: Authentication,
+  ): ResponseEntity<InputStreamResource> {
+    val file = enforcementZoneService.getEnforcementZoneFile(orderId, authentication.name, zoneId)
+    val response = ResponseEntity.ok().contentType(file.contentType)
+
+    file.fileName?.let {
+      response.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(it).build().toString())
+    }
+
+    return response.body(file.content)
   }
 }

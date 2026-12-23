@@ -557,8 +557,16 @@ class MonitoringConditionsServiceTest : OrderSectionServiceTestBase() {
     service.applyImportedConditions(
       mockOrder,
       listOf(
-        EnforcementZoneConditions(versionId = mockOrder.versionId, zoneType = EnforcementZoneType.EXCLUSION),
-        EnforcementZoneConditions(versionId = mockOrder.versionId, zoneType = EnforcementZoneType.RESTRICTION),
+        EnforcementZoneConditions(
+          versionId = mockOrder.versionId,
+          zoneType = EnforcementZoneType.EXCLUSION,
+          zoneId = 0,
+        ),
+        EnforcementZoneConditions(
+          versionId = mockOrder.versionId,
+          zoneType = EnforcementZoneType.RESTRICTION,
+          zoneId = 1,
+        ),
       ),
     )
 
