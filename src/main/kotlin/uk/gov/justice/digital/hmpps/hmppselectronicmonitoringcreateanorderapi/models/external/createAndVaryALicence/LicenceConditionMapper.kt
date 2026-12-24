@@ -6,6 +6,7 @@ import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.mo
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CurfewTimeTable
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.EnforcementZoneConditions
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.MandatoryAttendanceConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.TrailMonitoringConditions
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.AlcoholMonitoringType
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.EnforcementZoneType
@@ -33,6 +34,7 @@ enum class CvlConditionCode(val code: String, val restrictionCode: String) {
   RESTRICTION("005d70e4-a247-4f82-b8b3-6d294a0f5051", "RESTRICTION_ZONE"),
   EXCLUSION_ATTACHMENT("0f9a20f4-35c7-4c77-8af8-f200f153fa11", "EXCLUSION_ZONE"),
   EXCLUSION_TEXT("42f71b40-84cd-446d-8647-f00bbb6c079c", "EXCLUSION_ZONE"),
+  MANDATORY_ATTENDANCE("", "ATTENDANCE_AT_APPOINTMENTS"),
   ;
 
   companion object {
@@ -133,6 +135,8 @@ class LicenceConditionMapper {
             )
           }
         }
+        // Mandatory attendance is not added currently, if it is specified in 14a then it will be added as an empty restriction
+        CvlConditionCode.MANDATORY_ATTENDANCE -> continue
         null -> continue // For now just doing nothing if it cant be mapped
       }
     }
@@ -217,6 +221,21 @@ class LicenceConditionMapper {
           ),
         )
       }
+    }
+
+    if (listed(CvlConditionCode.MANDATORY_ATTENDANCE) && result.none { it is MandatoryAttendanceConditions }) {
+      result.add(
+        MandatoryAttendanceConditions(
+          versionId = versionId,
+          startDate = licenceStartDate,
+          purpose = "",
+          appointmentDay = "",
+          startTime = "",
+          endTime = "",
+          addressLine1 = "",
+          addressLine2 = "",
+        ),
+      )
     }
   }
 }
