@@ -432,7 +432,7 @@ class OrderService(
       sourceVersion.offenceAdditionalDetails?.copy(versionId = newVersionId, id = UUID.randomUUID())
     installationAndRisk = sourceVersion.installationAndRisk?.copy(versionId = newVersionId, id = UUID.randomUUID())
     detailsOfInstallation =
-      sourceVersion.detailsOfInstallation?.copy(versionId = newVersionId, id = UUID.randomUUID())
+      sourceVersion.detailsOfInstallation?.copy(versionId = newVersionId, id = UUID.randomUUID(), riskCheck = null)
     mappa = sourceVersion.mappa?.copy(versionId = newVersionId, id = UUID.randomUUID())
     additionalDocuments = sourceOrder.additionalDocuments
       .filterNot { isVariation && it.fileType == DocumentType.PHOTO_ID }

@@ -13,6 +13,7 @@ import tools.jackson.databind.ObjectMapper
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.UpdateOrderIntegrationTestBase
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.integration.UriTestCase
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.UpdateDetailsOfInstallationDto
+import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.enums.YesNoUnknown
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.resource.validator.ValidationError
 import java.util.UUID
 
@@ -133,6 +134,48 @@ class DetailsOfInstallationControllerTest : UpdateOrderIntegrationTestBase() {
     )
   }
 
+  @Test
+  fun `should save and return YES answer for riskCheck`() {
+    val order = createOrder()
+
+    callDetailsOfInstallationEndpoint(
+      order.id,
+      mockValidRequestBody(riskCheck = YesNoUnknown.YES),
+    )
+      .expectStatus()
+      .isOk
+
+    val updatedOrder = getOrder(order.id)
+    Assertions.assertThat(updatedOrder.detailsOfInstallation?.riskCheck).isEqualTo(YesNoUnknown.YES)
+  }
+
+  @Test
+  fun `should save and return NO answer for riskCheck`() {
+    val order = createOrder()
+
+    callDetailsOfInstallationEndpoint(
+      order.id,
+      mockValidRequestBody(riskCheck = YesNoUnknown.NO),
+    )
+      .expectStatus()
+      .isOk
+
+    val updatedOrder = getOrder(order.id)
+    Assertions.assertThat(updatedOrder.detailsOfInstallation?.riskCheck).isEqualTo(YesNoUnknown.NO)
+  }
+
+  @Test
+  fun `should leave riskCheck null when it is not sent`() {
+    val order = createOrder()
+
+    callDetailsOfInstallationEndpoint(order.id, mockValidRequestBody())
+      .expectStatus()
+      .isOk()
+
+    val updatedOrder = getOrder(order.id)
+    Assertions.assertThat(updatedOrder.detailsOfInstallation?.riskCheck).isNull()
+  }
+
   private fun callDetailsOfInstallationEndpoint(
     orderId: UUID,
     body: String,
@@ -151,10 +194,12 @@ class DetailsOfInstallationControllerTest : UpdateOrderIntegrationTestBase() {
     riskCategory: Array<String>? = arrayOf(),
     riskDetails: String? = null,
     genderRiskDetails: String? = null,
+    riskCheck: YesNoUnknown? = null,
   ): String {
     val dto =
       UpdateDetailsOfInstallationDto(
         riskCategory = riskCategory,
+        riskCheck = riskCheck,
         riskDetails = riskDetails,
         genderRiskDetails = genderRiskDetails,
       )
