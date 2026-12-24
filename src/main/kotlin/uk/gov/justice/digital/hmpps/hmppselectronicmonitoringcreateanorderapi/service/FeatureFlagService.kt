@@ -10,6 +10,7 @@ class FeatureFlagService(private val featureFlagClient: FeatureFlagClient) {
   private val log = LoggerFactory.getLogger(javaClass)
 
   fun isGetApiEnabled(): Boolean = isEnabled(GET_API_ENABLED, false)
+  fun cvlIntegrationEnabled(): Boolean = isEnabled(CVL_INTEGRATION_ENABLED, false)
 
   fun isEnabled(flagKey: String, default: Boolean): Boolean = try {
     featureFlagClient.isEnabled(flagKey)
@@ -20,5 +21,6 @@ class FeatureFlagService(private val featureFlagClient: FeatureFlagClient) {
 
   companion object {
     const val GET_API_ENABLED = "get-api-enabled"
+    const val CVL_INTEGRATION_ENABLED = "cvl-integration-enabled"
   }
 }
