@@ -89,7 +89,6 @@ settings:
   ddv6-court-mappings: ${DDV6_COURT_MAPPINGS:false}
   device-wearer-payload-version: Prod
   return-listener-enabled: ${RETURN_LISTENER_ENABLED:false}
-  cvl-integration-enabled: ${CVL_INTEGRATION_ENABLED:false}
 
 notify:
   api-key: ${NOTIFY_API_KEY}

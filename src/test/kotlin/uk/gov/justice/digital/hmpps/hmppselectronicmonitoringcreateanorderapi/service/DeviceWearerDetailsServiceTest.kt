@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -116,7 +117,7 @@ class DeviceWearerDetailsServiceTest {
         mock<CreateAndVaryALicenceApi>(),
         LicenceConditionMapper(),
         mock<MonitoringConditionsService>(),
-        mock<FeatureFlags>(),
+        featureFlagService(true),
       )
       service.orderRepo = mockOrderRepo
 
@@ -206,7 +207,7 @@ class DeviceWearerDetailsServiceTest {
         cvlApi,
         LicenceConditionMapper(),
         monitoringConditionsService,
-        featureFlags,
+        featureFlagService(true),
       )
       service.orderRepo = mockOrderRepo
 
@@ -466,6 +467,14 @@ class DeviceWearerDetailsServiceTest {
 
     @Test
     fun `does not call CVL when the integration is disabled`() {
+      service = DeviceWearerDetailsService(
+        client,
+        mock<CreateAndVaryALicenceApi>(),
+        LicenceConditionMapper(),
+        mock<MonitoringConditionsService>(),
+        featureFlagService(false),
+      )
+      service.orderRepo = mockOrderRepo
       mockOrder.interestedParties!!.notifyingOrganisation = NotifyingOrganisationDDv5.PRISON.name
       whenever(featureFlags.cvlIntegrationEnabled).thenReturn(false)
 
@@ -584,5 +593,9 @@ class DeviceWearerDetailsServiceTest {
       verify(cvlApi, never()).getLicenceByCrn(any())
       verify(cvlApi, never()).getLicenceConditions(any())
     }
+  }
+
+  private fun featureFlagService(cvlIntegrationEnabled: Boolean) = mock<FeatureFlagService> {
+    on { cvlIntegrationEnabled() } doReturn cvlIntegrationEnabled
   }
 }

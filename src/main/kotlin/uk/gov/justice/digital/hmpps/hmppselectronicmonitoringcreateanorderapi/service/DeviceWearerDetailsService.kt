@@ -4,7 +4,6 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.CorePersonRecordApi
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.client.CreateAndVaryALicenceApi
-import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.config.FeatureFlags
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.exception.BadRequestException
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.CorePersonRecord
 import uk.gov.justice.digital.hmpps.hmppselectronicmonitoringcreateanorderapi.models.dto.GetCorePersonDetailsResponse
@@ -21,7 +20,8 @@ class DeviceWearerDetailsService(
   private val createAndVaryALicenceApi: CreateAndVaryALicenceApi,
   private val licenceConditionMapper: LicenceConditionMapper,
   private val monitoringConditionsService: MonitoringConditionsService,
-  private val featureFlags: FeatureFlags,
+  private val featureFlagService: FeatureFlagService,
+
 ) : OrderSectionServiceBase() {
   fun storeDetails(organisationSearchId: String, orderId: UUID, username: String) {
     val normalisedOrganisationSearchId = normaliseOrganisationSearchId(organisationSearchId)
@@ -38,7 +38,7 @@ class DeviceWearerDetailsService(
     order.addresses.addAll(record.addresses)
     order.contactDetails = record.contactDetails
 
-    if (featureFlags.cvlIntegrationEnabled) {
+    if (featureFlagService.cvlIntegrationEnabled()) {
       try {
         val licenceSummary = fetchCvlRecord(notifyingOrganisation, normalisedOrganisationSearchId)
         if (licenceSummary != null && licenceSummary.kind !in arrayListOf("HDC", "HDC_VARIATION")) {
